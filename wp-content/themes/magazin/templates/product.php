@@ -88,19 +88,21 @@ get_header();
                 ?>
                 <div class="opt">
                   <label class="opt__label" for="<?php echo esc_attr($field_id); ?>"><?php echo esc_html(wc_attribute_label($attribute_name, $product)); ?></label>
-                  <select class="variable_form__select" id="<?php echo esc_attr($field_id); ?>" name="<?php echo esc_attr($field_name); ?>" required>
-                    <option value="">Выберите значение</option>
-                    <?php foreach ($options as $option) :
-                      $option_value = (string) $option;
-                      $option_label = $option_value;
-                      if (taxonomy_exists($attribute_name)) {
-                          $term = get_term_by('slug', $option_value, $attribute_name);
-                          if ($term && !is_wp_error($term)) $option_label = $term->name;
-                      }
-                      ?>
-                      <option value="<?php echo esc_attr($option_value); ?>"><?php echo esc_html($option_label); ?></option>
-                    <?php endforeach; ?>
-                  </select>
+                  <span class="variable_form__select-wrap">
+                    <select class="variable_form__select" id="<?php echo esc_attr($field_id); ?>" name="<?php echo esc_attr($field_name); ?>" required>
+                      <option value="">Выберите значение</option>
+                      <?php foreach ($options as $option) :
+                        $option_value = (string) $option;
+                        $option_label = $option_value;
+                        if (taxonomy_exists($attribute_name)) {
+                            $term = get_term_by('slug', $option_value, $attribute_name);
+                            if ($term && !is_wp_error($term)) $option_label = $term->name;
+                        }
+                        ?>
+                        <option value="<?php echo esc_attr($option_value); ?>"><?php echo esc_html($option_label); ?></option>
+                      <?php endforeach; ?>
+                    </select>
+                  </span>
                 </div>
               <?php endforeach; ?>
               <input type="hidden" name="add-to-cart" value="<?php echo (int) $product_id; ?>">
