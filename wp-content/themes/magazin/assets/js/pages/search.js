@@ -55,7 +55,13 @@ input.addEventListener('input', () => {
   render(q);
 });
 document.getElementById('search-form').addEventListener('submit', (e) => e.preventDefault());
-clear.addEventListener('click', () => { input.value = ''; input.dispatchEvent(new Event('input')); input.focus(); });
+clear.addEventListener('click', (event) => {
+  event.preventDefault();
+  input.value = '';
+  history.replaceState(null, '', searchUrl());
+  render('');
+  input.focus();
+});
 root.addEventListener('click', (e) => { if (e.target.closest('#search-reset')) clear.click(); });
 hints.addEventListener('click', (e) => {
   const a = e.target.closest('[data-hint]');
