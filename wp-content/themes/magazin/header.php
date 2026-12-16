@@ -4,7 +4,6 @@
  */
 $search_q = magazin_view() === 'search' ? magazin_search_query() : '';
 $view = magazin_view();
-$current_cat = sanitize_key((string) get_query_var('shop_cat'));
 $cart_count = (function_exists('WC') && WC()->cart) ? (int) WC()->cart->get_cart_contents_count() : 0;
 ?>
 <!doctype html>
@@ -23,11 +22,28 @@ $cart_count = (function_exists('WC') && WC()->cart) ? (int) WC()->cart->get_cart
       <span class="logo__mark" aria-hidden="true"></span><span class="logo__text">Магазин</span>
     </a>
     <nav class="nav" id="site-nav" aria-label="Основная навигация">
-      <a class="nav__link" href="<?php echo esc_url(magazin_url('home')); ?>"<?php echo magazin_aria_current($view === 'index'); ?>>Главная</a>
-      <?php foreach (magazin_categories() as $cat) : ?>
-        <a class="nav__link" href="<?php echo esc_url(magazin_url('catalog', $cat['id'])); ?>"<?php echo magazin_aria_current($view === 'catalog' && $current_cat === $cat['id']); ?>><?php echo esc_html($cat['name']); ?></a>
-      <?php endforeach; ?>
-      <a class="nav__link" href="<?php echo esc_url(magazin_url('search')); ?>"<?php echo magazin_aria_current($view === 'search'); ?>>Поиск</a>
+      <?php
+      wp_nav_menu([
+          'theme_location' => 'primary',
+          'container' => false,
+          'fallback_cb' => false,
+          'items_wrap' => '%3$s',
+          'depth' => 1,
+          'link_before' => '',
+          'link_after' => '',
+          'walker' => new class extends Walker_Nav_Menu {
+              public function start_el(&$output, $data_object, $depth = 0, $args = null, $current_object_id = 0) {
+                  $classes = empty($data_object->classes) ? [] : (array) $data_object->classes;
+                  $is_current = in_array('current-menu-item', $classes, true)
+                      || in_array('current-menu-ancestor', $classes, true)
+                      || in_array('current_page_item', $classes, true);
+                  $output .= '<a class="nav__link" href="' . esc_url($data_object->url) . '"' . ($is_current ? ' aria-current="page"' : '') . '>';
+                  $output .= esc_html($data_object->title);
+                  $output .= '</a>';
+              }
+          },
+      ]);
+      ?>
     </nav>
     <form class="search" role="search" action="<?php echo esc_url(magazin_url('search')); ?>" method="get">
       <?php echo magazin_icon('search', 18); ?>

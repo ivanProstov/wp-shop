@@ -146,6 +146,9 @@ add_action('after_setup_theme', function () {
     add_theme_support('title-tag');
     add_theme_support('woocommerce');
     add_theme_support('html5', ['search-form', 'gallery', 'caption', 'style', 'script']);
+    register_nav_menus([
+        'primary' => 'Основное меню в шапке',
+    ]);
     remove_action('wp_head', 'print_emoji_detection_script', 7);
     remove_action('wp_print_styles', 'print_emoji_styles');
 });
