@@ -25,20 +25,24 @@ function magazin_russian_plural(int $number, string $one, string $few, string $m
 
 function magazin_wc_categories(): array {
     $out = [];
-    foreach (magazin_category_meta() as $id => $row) {
-        $name = $row['name'];
-        if (taxonomy_exists('product_cat')) {
+    $known = magazin_category_meta();
+    $terms = taxonomy_exists('product_cat') ? get_terms(['taxonomy' => 'product_cat', 'hide_empty' => true]) : [];
+    if (is_wp_error($terms) || !$terms) {
+        foreach ($known as $id => $row) {
             $term = get_term_by('slug', $id, 'product_cat');
-            if ($term && !is_wp_error($term)) {
-                $name = $term->name;
-            }
+            if ($term && !is_wp_error($term)) $terms[] = $term;
         }
+    }
+    foreach ($terms as $term) {
+        if (!($term instanceof WP_Term) || $term->slug === 'uncategorized') continue;
+        $id = $term->slug;
+        $row = $known[$id] ?? ['title' => $term->name, 'sizeLabel' => 'Размер', 'blurb' => ''];
         $out[] = [
             'id' => $id,
-            'name' => $name,
-            'title' => $row['title'],
+            'name' => $term->name,
+            'title' => $row['title'] ?? $term->name,
             'sizeLabel' => $row['sizeLabel'],
-            'blurb' => $row['blurb'],
+            'blurb' => $row['blurb'] ?? '',
         ];
     }
     return $out;

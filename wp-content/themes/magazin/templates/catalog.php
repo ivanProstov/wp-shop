@@ -1,12 +1,28 @@
 <?php
 /** Каталог: товары и заголовки отдаются сервером; JS отвечает за фильтры. */
 $cat_id = sanitize_key((string) get_query_var('shop_cat'));
-$category_meta = magazin_category_meta();
-$cat = $category_meta[$cat_id] ?? null;
-$items = magazin_wc_products();
+$all_categories = magazin_wc_categories();
+$cat = null;
+foreach ($all_categories as $candidate) {
+    if ($candidate['id'] === $cat_id) { $cat = $candidate; break; }
+}
+$all_items = magazin_wc_products();
+$items = $all_items;
 $items = array_values(array_filter($items, static function ($item) use ($cat_id) {
     return $cat_id === '' || $item['cat'] === $cat_id;
 }));
+$prices = array_column($items, 'price');
+$price_min = $prices ? (int) floor(min($prices) / 10) * 10 : 0;
+$price_max = $prices ? (int) ceil(max($prices) / 10) * 10 : 0;
+$brands = [];
+$sizes = [];
+foreach ($items as $item) {
+    if ($item['brand'] !== '') $brands[$item['brand']] = ($brands[$item['brand']] ?? 0) + 1;
+    foreach ($item['sizes'] as $size) $sizes[(string) $size] = true;
+}
+uksort($brands, 'strnatcasecmp');
+$sizes = array_keys($sizes);
+sort($sizes, SORT_NUMERIC);
 $page = max(1, absint($_GET['page'] ?? 1));
 $page_size = 21;
 $total = count($items);
@@ -31,7 +47,27 @@ get_header();
   </div>
   <div class="container catalog">
     <div class="filters-backdrop" id="filters-backdrop"></div>
-    <aside class="filters" id="filters" aria-label="Фильтры"></aside>
+    <aside class="filters" id="filters" aria-label="Фильтры">
+      <div class="filters__head"><strong>Фильтры</strong><button type="button" class="icon-btn" id="filters-close" aria-label="Закрыть фильтры"><?php echo magazin_icon('close'); ?></button></div>
+      <section class="filters__block"><h2 class="filters__title">Категории</h2><ul class="filters__cats">
+        <li><a class="filters__cat<?php echo $cat_id === '' ? ' is-active' : ''; ?>" href="<?php echo esc_url(magazin_url('catalog')); ?>"><span>Все товары</span><b><?php echo count($all_items); ?></b></a></li>
+        <?php foreach ($all_categories as $category) : $count = count(array_filter($all_items, static function ($item) use ($category) { return $item['cat'] === $category['id']; })); ?>
+          <li><a class="filters__cat<?php echo $cat_id === $category['id'] ? ' is-active' : ''; ?>" href="<?php echo esc_url(magazin_url('catalog', $category['id'])); ?>"><span><?php echo esc_html($category['name']); ?></span><b><?php echo (int) $count; ?></b></a></li>
+        <?php endforeach; ?>
+      </ul></section>
+      <section class="filters__block"><h2 class="filters__title">Цена, BYN</h2><div class="price-inputs">
+        <label><span class="visually-hidden">Цена от</span><input type="number" inputmode="numeric" id="p-min" min="<?php echo $price_min; ?>" max="<?php echo $price_max; ?>" placeholder="от <?php echo $price_min; ?>"></label>
+        <label><span class="visually-hidden">Цена до</span><input type="number" inputmode="numeric" id="p-max" min="<?php echo $price_min; ?>" max="<?php echo $price_max; ?>" placeholder="до <?php echo $price_max; ?>"></label>
+      </div><div class="range" id="range" style="--a:0;--b:100"><span class="range__track"></span><span class="range__fill"></span>
+        <input type="range" id="r-min" min="<?php echo $price_min; ?>" max="<?php echo $price_max; ?>" step="1" value="<?php echo $price_min; ?>" aria-label="Минимальная цена">
+        <input type="range" id="r-max" min="<?php echo $price_min; ?>" max="<?php echo $price_max; ?>" step="1" value="<?php echo $price_max; ?>" aria-label="Максимальная цена">
+      </div></section>
+      <?php if ($brands) : ?><section class="filters__block"><h2 class="filters__title">Бренд</h2><div class="checks">
+        <?php foreach ($brands as $brand => $brand_count) : ?><label class="check"><input type="checkbox" value="<?php echo esc_attr($brand); ?>" data-brand><span class="check__box"></span><span class="check__label"><?php echo esc_html($brand); ?></span><b><?php echo (int) $brand_count; ?></b></label><?php endforeach; ?>
+      </div></section><?php endif; ?>
+      <?php if ($cat && $cat['sizeLabel'] && $sizes) : ?><section class="filters__block"><h2 class="filters__title"><?php echo esc_html($cat['sizeLabel']); ?></h2><div class="sizes"><?php foreach ($sizes as $size) : ?><button type="button" class="size-btn" data-size="<?php echo esc_attr($size); ?>" aria-pressed="false"><?php echo esc_html($size); ?></button><?php endforeach; ?></div></section><?php endif; ?>
+      <div class="filters__foot"><button type="button" class="btn btn--ghost btn--sm" id="filters-reset">Сбросить</button><button type="button" class="btn btn--accent btn--sm" id="filters-apply">Показать</button></div>
+    </aside>
     <section class="catalog__main" id="catalog-main" aria-live="polite">
       <?php if ($page_items) : ?><div class="grid"><?php foreach ($page_items as $item) : $product = wc_get_product($item['wcId']); if ($product) magazin_product_card($product); endforeach; ?></div><?php else : ?><div class="empty"><h2 class="empty__title">Товаров пока нет</h2><p class="empty__text">В этой категории пока нет опубликованных товаров.</p></div><?php endif; ?>
     </section>

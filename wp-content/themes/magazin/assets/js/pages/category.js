@@ -1,7 +1,7 @@
 // Список, фильтры и сортировка берутся из товаров WooCommerce (window.SHOP.products).
 import { CATEGORIES, PRODUCTS, getCategory, productsByCat, discountPercent } from '../data.js';
 import { mountLayout, observeReveals } from '../layout.js';
-import { productGrid, breadcrumbs, emptyState, categoryUrl, categoryLinks, icons, homeUrl, searchUrl } from '../render.js';
+import { productGrid, breadcrumbs, emptyState, categoryUrl, homeUrl, searchUrl } from '../render.js';
 import { plural, escapeHtml as esc } from '../format.js';
 
 mountLayout();
@@ -19,10 +19,8 @@ document.title = (cat ? cat.title : 'Каталог') + ' — Магазин';
 
 // ── границы фильтров ──
 const prices = base.map((p) => p.price);
-const LO = Math.floor(Math.min(...prices) / 10) * 10;
-const HI = Math.ceil(Math.max(...prices) / 10) * 10;
-const brands = [...new Set(base.map((p) => p.brand))].sort();
-const sizes = cat && cat.sizeLabel ? [...new Set(base.flatMap((p) => p.sizes))].sort((a, b) => a - b) : [];
+const LO = prices.length ? Math.floor(Math.min(...prices) / 10) * 10 : 0;
+const HI = prices.length ? Math.ceil(Math.max(...prices) / 10) * 10 : 0;
 
 const state = {
   min: LO,
@@ -36,41 +34,16 @@ const PAGE_SIZE = 21;
 const requestedPage = Number(params.get('page'));
 let page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
-// ── боковая панель ──
+// Контролы фильтров и их варианты подготовлены PHP из категорий и каталога WooCommerce.
 const filtersEl = document.getElementById('filters');
-const catList = CATEGORIES.map((c) => {
-  const n = productsByCat(c.id).length;
-  return `<li><a class="filters__cat ${cat && cat.id === c.id ? 'is-active' : ''}" href="${categoryUrl(c.id)}"><span>${c.name}</span><b>${n}</b></a></li>`;
-}).join('');
-const allLink = `<li><a class="filters__cat ${!cat ? 'is-active' : ''}" href="${categoryUrl()}"><span>Все товары</span><b>${PRODUCTS.length}</b></a></li>`;
-
-filtersEl.innerHTML = `
-  <div class="filters__head"><strong>Фильтры</strong><button type="button" class="icon-btn" id="filters-close" aria-label="Закрыть фильтры">${icons.close}</button></div>
-  <section class="filters__block"><h2 class="filters__title">Категории</h2><ul class="filters__cats">${allLink}${catList}</ul></section>
-  <section class="filters__block">
-    <h2 class="filters__title">Цена, BYN</h2>
-    <div class="price-inputs">
-      <label><span class="visually-hidden">Цена от</span><input type="number" inputmode="numeric" id="p-min" min="${LO}" max="${HI}" placeholder="от ${LO}"></label>
-      <label><span class="visually-hidden">Цена до</span><input type="number" inputmode="numeric" id="p-max" min="${LO}" max="${HI}" placeholder="до ${HI}"></label>
-    </div>
-    <div class="range" id="range" style="--a:0;--b:100">
-      <span class="range__track"></span><span class="range__fill"></span>
-      <input type="range" id="r-min" min="${LO}" max="${HI}" step="1" value="${LO}" aria-label="Минимальная цена">
-      <input type="range" id="r-max" min="${LO}" max="${HI}" step="1" value="${HI}" aria-label="Максимальная цена">
-    </div>
-  </section>
-  <section class="filters__block"><h2 class="filters__title">Бренд</h2><div class="checks">
-    ${brands.map((b) => `<label class="check"><input type="checkbox" value="${esc(b)}" data-brand><span class="check__box"></span><span class="check__label">${esc(b)}</span><b>${base.filter((p) => p.brand === b).length}</b></label>`).join('')}
-  </div></section>
-  ${sizes.length ? `<section class="filters__block"><h2 class="filters__title">${cat.sizeLabel}</h2><div class="sizes">${sizes.map((s) => `<button type="button" class="size-btn" data-size="${s}" aria-pressed="false">${s}</button>`).join('')}</div></section>` : ''}
-  <div class="filters__foot"><button type="button" class="btn btn--ghost btn--sm" id="filters-reset">Сбросить</button><button type="button" class="btn btn--accent btn--sm" id="filters-apply">Показать</button></div>`;
 
 const $ = (id) => document.getElementById(id);
 const pMin = $('p-min'), pMax = $('p-max'), rMin = $('r-min'), rMax = $('r-max'), range = $('range');
 
 function paintRange() {
-  range.style.setProperty('--a', ((state.min - LO) / (HI - LO)) * 100);
-  range.style.setProperty('--b', ((state.max - LO) / (HI - LO)) * 100);
+  const span = Math.max(1, HI - LO);
+  range.style.setProperty('--a', ((state.min - LO) / span) * 100);
+  range.style.setProperty('--b', ((state.max - LO) / span) * 100);
   rMin.value = state.min;
   rMax.value = state.max;
   pMin.value = state.min > LO ? state.min : '';
@@ -256,4 +229,3 @@ $('catalog-main').addEventListener('click', (e) => {
 
 paintRange();
 update();
-void categoryLinks;
