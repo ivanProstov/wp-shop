@@ -251,7 +251,6 @@ foreach ($data['PRODUCTS'] as $item) {
     update_post_meta($product_id, '_magazin_rating', (string) $item['rating']);
     update_post_meta($product_id, '_magazin_reviews', (string) $item['reviews']);
     update_post_meta($product_id, '_magazin_badge', $item['badge'] ? (string) $item['badge'] : '');
-    update_post_meta($product_id, '_magazin_specs', wp_json_encode($item['specs'], JSON_UNESCAPED_UNICODE));
     update_post_meta($product_id, '_magazin_import', '1');
 
     $created++;

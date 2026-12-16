@@ -123,7 +123,6 @@ function magazin_wc_products(): array {
             }
         }
 
-        $specs = json_decode((string) get_post_meta($product->get_id(), '_magazin_specs', true), true);
         $badge = (string) get_post_meta($product->get_id(), '_magazin_badge', true);
 
         $out[] = [
@@ -143,7 +142,6 @@ function magazin_wc_products(): array {
             'sizes' => $sizes,
             'variations' => $variations ? $variations : new stdClass(),
             'desc' => wp_strip_all_tags($product->get_description()),
-            'specs' => is_array($specs) ? $specs : [],
             'images' => $images,
         ];
     }

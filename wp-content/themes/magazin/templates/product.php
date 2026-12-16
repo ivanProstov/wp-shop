@@ -29,7 +29,6 @@ get_header();
       $rating = (float) get_post_meta($product_id, '_magazin_rating', true);
       $review_count = (int) get_post_meta($product_id, '_magazin_reviews', true);
       $badge = (string) get_post_meta($product_id, '_magazin_badge', true);
-      $specs = json_decode((string) get_post_meta($product_id, '_magazin_specs', true), true);
       $price = (float) $product->get_price();
       $regular_price = (float) $product->get_regular_price();
       $discount = $regular_price > $price && $regular_price > 0 ? (int) round((1 - $price / $regular_price) * 100) : 0;
@@ -85,34 +84,10 @@ get_header();
           </div>
           <ul class="info__perks"><li>Бесплатная доставка от 300 BYN</li><li>14 дней на возврат</li><li>Гарантия производителя</li></ul>
           <?php if ($product->get_description()) : ?><section class="info__block"><h2>Описание</h2><div itemprop="description"><?php echo wp_kses_post(apply_filters('the_content', $product->get_description())); ?></div></section><?php endif; ?>
-          <?php
-          $product_attributes = $product->get_attributes();
-          $admin_attribute_labels = [];
-          foreach ($product_attributes as $attribute) {
-              if (in_array($attribute->get_name(), ['pa_brand', 'pa_size'], true)) continue;
-              $admin_attribute_labels[sanitize_title(wc_attribute_label($attribute->get_name(), $product))] = true;
-          }
-          ?>
-          <?php if ($brand || $category_id || is_array($specs) || $product_attributes) : ?><section class="info__block"><h2>Характеристики</h2><dl class="specs">
+          <?php $product_attributes = $product->get_attributes(); ?>
+          <?php if ($brand || $category_id || $product_attributes) : ?><section class="info__block"><h2>Характеристики</h2><dl class="specs">
             <?php if ($brand) : ?><div><dt>Бренд</dt><dd><?php echo esc_html($brand); ?></dd></div><?php endif; ?>
             <?php if ($category_id) : ?><div><dt>Категория</dt><dd><?php echo esc_html($category_name); ?></dd></div><?php endif; ?>
-            <?php foreach (is_array($specs) ? $specs : [] as $key => $value) :
-              // Импортированный каталог хранит характеристики списком пар [название, значение].
-              if (is_array($value) && isset($value[0], $value[1])) {
-                  $spec_name = $value[0];
-                  $spec_value = $value[1];
-              } else {
-                  $spec_name = $key;
-                  $spec_value = $value;
-              }
-              // При переносе характеристики в WooCommerce используем новое значение из админки.
-              if (isset($admin_attribute_labels[sanitize_title((string) $spec_name)])) continue;
-              if (is_array($spec_value) || is_object($spec_value)) {
-                  $spec_value = implode(', ', array_map('strval', (array) $spec_value));
-              }
-              ?>
-              <div><dt><?php echo esc_html((string) $spec_name); ?></dt><dd><?php echo esc_html((string) $spec_value); ?></dd></div>
-            <?php endforeach; ?>
             <?php foreach ($product_attributes as $attribute) :
               $attribute_name = $attribute->get_name();
               // Бренд и размер уже показаны отдельно в карточке товара.
