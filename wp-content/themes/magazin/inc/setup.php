@@ -162,6 +162,15 @@ add_action('init', function () {
 
 add_action('after_switch_theme', 'magazin_activate');
 
+// В меню и виджетах категории WooCommerce должны вести в каталог темы.
+add_filter('term_link', function ($url, $term, $taxonomy) {
+    if ($taxonomy !== 'product_cat' || !($term instanceof WP_Term)) {
+        return $url;
+    }
+
+    return magazin_url('catalog', $term->slug);
+}, 10, 3);
+
 add_filter('woocommerce_return_to_shop_redirect', function () {
     return magazin_url('catalog');
 });
