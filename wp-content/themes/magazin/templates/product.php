@@ -85,7 +85,14 @@ get_header();
           </div>
           <ul class="info__perks"><li>Бесплатная доставка от 300 BYN</li><li>14 дней на возврат</li><li>Гарантия производителя</li></ul>
           <?php if ($product->get_description()) : ?><section class="info__block"><h2>Описание</h2><div itemprop="description"><?php echo wp_kses_post(apply_filters('the_content', $product->get_description())); ?></div></section><?php endif; ?>
-          <?php $product_attributes = $product->get_attributes(); ?>
+          <?php
+          $product_attributes = $product->get_attributes();
+          $admin_attribute_labels = [];
+          foreach ($product_attributes as $attribute) {
+              if (in_array($attribute->get_name(), ['pa_brand', 'pa_size'], true)) continue;
+              $admin_attribute_labels[sanitize_title(wc_attribute_label($attribute->get_name(), $product))] = true;
+          }
+          ?>
           <?php if ($brand || $category_id || is_array($specs) || $product_attributes) : ?><section class="info__block"><h2>Характеристики</h2><dl class="specs">
             <?php if ($brand) : ?><div><dt>Бренд</dt><dd><?php echo esc_html($brand); ?></dd></div><?php endif; ?>
             <?php if ($category_id) : ?><div><dt>Категория</dt><dd><?php echo esc_html($category_name); ?></dd></div><?php endif; ?>
@@ -98,6 +105,8 @@ get_header();
                   $spec_name = $key;
                   $spec_value = $value;
               }
+              // При переносе характеристики в WooCommerce используем новое значение из админки.
+              if (isset($admin_attribute_labels[sanitize_title((string) $spec_name)])) continue;
               if (is_array($spec_value) || is_object($spec_value)) {
                   $spec_value = implode(', ', array_map('strval', (array) $spec_value));
               }
