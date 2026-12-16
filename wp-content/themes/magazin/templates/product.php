@@ -21,7 +21,7 @@ get_header();
       if ($product->is_type('grouped')) {
           foreach ($product->get_children() as $child_id) {
               $child = wc_get_product($child_id);
-              if ($child && $child->is_purchasable()) $grouped_children[] = $child;
+              if ($child && $child->is_purchasable() && $child->is_in_stock()) $grouped_children[] = $child;
           }
       }
       $terms = get_the_terms($product_id, 'product_cat');
@@ -85,15 +85,29 @@ get_header();
           <?php if ($rating > 0) : ?><div class="rating rating--lg" itemprop="aggregateRating" itemscope itemtype="https://schema.org/AggregateRating"><span aria-label="Рейтинг <?php echo esc_attr($rating); ?> из 5"><?php echo esc_html($rating_stars); ?></span><b itemprop="ratingValue"><?php echo esc_html(number_format_i18n($rating, 1)); ?></b><span class="rating__count" itemprop="reviewCount"><?php echo esc_html($review_count); ?> отзывов</span><meta itemprop="bestRating" content="5"></div><?php endif; ?>
           <div class="info__price price price--lg" itemprop="offers" itemscope itemtype="https://schema.org/Offer">
             <meta itemprop="priceCurrency" content="<?php echo esc_attr(get_woocommerce_currency()); ?>"><meta itemprop="price" content="<?php echo esc_attr(wc_format_decimal($price)); ?>"><link itemprop="availability" href="https://schema.org/<?php echo $product->is_in_stock() ? 'InStock' : 'OutOfStock'; ?>">
-            <?php if ($regular_price > $price) : ?><del><?php echo wp_kses_post(wc_price($regular_price)); ?></del><?php endif; ?><?php echo wp_kses_post(wc_price($price)); ?><?php if ($discount) : ?><span class="badge badge--sale">−<?php echo (int) $discount; ?>%</span><?php endif; ?>
+            <?php if ($product->is_type('grouped')) : ?><span class="grouped-price-prefix">От</span><?php endif; ?><?php if ($regular_price > $price) : ?><del><?php echo wp_kses_post(wc_price($regular_price)); ?></del><?php endif; ?><?php echo wp_kses_post(wc_price($price)); ?><?php if ($discount) : ?><span class="badge badge--sale">−<?php echo (int) $discount; ?>%</span><?php endif; ?>
           </div>
           <?php if ($product->get_short_description()) : ?><p class="info__short" itemprop="description"><?php echo wp_kses_post(wpautop($product->get_short_description())); ?></p><?php endif; ?>
           <?php if ($sizes) : ?><div class="opt"><div class="opt__label">Размер</div><div class="sizes" id="sizes"><?php foreach ($sizes as $size) : ?><button type="button" class="size-btn<?php echo (string) $size === (string) $default_size ? ' is-active' : ''; ?>" data-size="<?php echo esc_attr($size); ?>" aria-pressed="<?php echo (string) $size === (string) $default_size ? 'true' : 'false'; ?>"><?php echo esc_html($size); ?></button><?php endforeach; ?></div></div><?php endif; ?>
           <?php if ($product->is_type('grouped')) : ?>
             <form class="grouped_form" action="<?php echo esc_url(get_permalink($product_id)); ?>" method="post">
-              <?php if ($grouped_children) : ?><div class="specs grouped-items">
-                <?php foreach ($grouped_children as $child) : ?><div><dt><a href="<?php echo esc_url(get_permalink($child->get_id())); ?>"><?php echo esc_html($child->get_name()); ?></a><br><?php echo wp_kses_post($child->get_price_html()); ?></dt><dd><label class="visually-hidden" for="quantity-<?php echo (int) $child->get_id(); ?>">Количество: <?php echo esc_html($child->get_name()); ?></label><input id="quantity-<?php echo (int) $child->get_id(); ?>" type="number" name="quantity[<?php echo (int) $child->get_id(); ?>]" value="0" min="0" step="1" class="input-text qty text"></dd></div><?php endforeach; ?>
-              </div><input type="hidden" name="add-to-cart" value="<?php echo (int) $product_id; ?>"><button type="submit" class="btn btn--accent btn--lg" id="buy"><?php echo esc_html($product->single_add_to_cart_text()); ?></button>
+              <?php if ($grouped_children) : ?><p class="grouped-products__intro">Выберите нужные товары и количество. В корзину попадут только позиции с количеством больше нуля.</p><div class="grouped-products">
+                <?php foreach ($grouped_children as $child) : $child_id = $child->get_id(); $max_qty = $child->get_max_purchase_quantity(); ?>
+                  <article class="grouped-product">
+                    <a class="grouped-product__image" href="<?php echo esc_url(get_permalink($child_id)); ?>" tabindex="-1" aria-hidden="true"><?php echo $child->get_image('woocommerce_thumbnail', ['loading' => 'lazy']); ?></a>
+                    <div class="grouped-product__details">
+                      <a class="grouped-product__name" href="<?php echo esc_url(get_permalink($child_id)); ?>"><?php echo esc_html($child->get_name()); ?></a>
+                      <?php if ($child->get_short_description()) : ?><p><?php echo esc_html(wp_strip_all_tags($child->get_short_description())); ?></p><?php endif; ?>
+                      <div class="grouped-product__price"><?php echo wp_kses_post($child->get_price_html()); ?></div>
+                      <span class="grouped-product__stock">В наличии</span>
+                    </div>
+                    <div class="grouped-product__quantity">
+                      <label for="quantity-<?php echo (int) $child_id; ?>">Количество</label>
+                      <input id="quantity-<?php echo (int) $child_id; ?>" type="number" name="quantity[<?php echo (int) $child_id; ?>]" value="0" min="0" step="1"<?php echo $max_qty > 0 ? ' max="' . (int) $max_qty . '"' : ''; ?> inputmode="numeric">
+                    </div>
+                  </article>
+                <?php endforeach; ?>
+              </div><div class="grouped-products__actions"><input type="hidden" name="add-to-cart" value="<?php echo (int) $product_id; ?>"><button type="submit" class="btn btn--accent btn--lg" id="buy">Добавить выбранные в корзину</button><button type="button" class="btn btn--ghost btn--lg btn--fav" data-toggle-fav="<?php echo esc_attr($product_slug); ?>" aria-pressed="false"><span class="js-fav-text">В избранное</span></button><span>Количество можно изменить в корзине</span></div><p class="grouped-products__error" data-grouped-error role="alert" hidden>Выбери количество хотя бы у одного товара.</p>
               <?php else : ?><p>В этой группе пока нет доступных товаров.</p><?php endif; ?>
             </form>
           <?php else : ?>

@@ -3,6 +3,19 @@ import { mountLayout, observeReveals, syncUi } from '../layout.js';
 
 mountLayout();
 
+const groupedForm = document.querySelector('.grouped_form');
+groupedForm?.addEventListener('submit', (event) => {
+  const hasSelection = [...groupedForm.querySelectorAll('input[name^="quantity["]')]
+    .some((input) => Number(input.value) > 0);
+  const error = groupedForm.querySelector('[data-grouped-error]');
+  if (!hasSelection) {
+    event.preventDefault();
+    if (error) error.hidden = false;
+  } else if (error) {
+    error.hidden = true;
+  }
+});
+
 const gallery = document.querySelector('.gallery');
 const mainImage = document.getElementById('g-main');
 gallery?.querySelector('.gallery__thumbs')?.addEventListener('click', (event) => {
