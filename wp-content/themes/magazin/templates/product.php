@@ -1,11 +1,109 @@
 <?php
 /**
- * Карточка товара. Содержимое собирает pages/product.js по window.SHOP.productId.
+ * Страница товара: основной контент формируется PHP для доступности и SEO.
+ * JavaScript добавляет только интерактивность галереи и выбора размера.
  */
+$product = function_exists('is_product') && is_product() ? wc_get_product(get_queried_object_id()) : false;
 get_header();
 ?>
 <main id="main">
-  <div class="container product-page" id="product-root"></div>
+  <div class="container product-page" id="product-root">
+    <?php if (!$product) : ?>
+      <div class="empty-state">
+        <h1 class="page-title">Товар не найден</h1>
+        <p>Возможно, ссылка устарела. Выберите товар в каталоге.</p>
+        <a class="btn btn--accent" href="<?php echo esc_url(magazin_url('catalog')); ?>">В каталог</a>
+      </div>
+    <?php else :
+      $product_id = $product->get_id();
+      $product_slug = $product->get_slug();
+      $terms = get_the_terms($product_id, 'product_cat');
+      $category = ($terms && !is_wp_error($terms)) ? reset($terms) : null;
+      $category_id = $category ? $category->slug : '';
+      $category_name = $category ? $category->name : 'Каталог';
+      $brand_terms = get_the_terms($product_id, 'pa_brand');
+      $brand = ($brand_terms && !is_wp_error($brand_terms)) ? reset($brand_terms)->name : '';
+      $size_terms = get_the_terms($product_id, 'pa_size');
+      $sizes = ($size_terms && !is_wp_error($size_terms)) ? wp_list_pluck($size_terms, 'name') : [];
+      $images = array_values(array_filter(array_merge([$product->get_image_id()], $product->get_gallery_image_ids())));
+      $rating = (float) get_post_meta($product_id, '_magazin_rating', true);
+      $review_count = (int) get_post_meta($product_id, '_magazin_reviews', true);
+      $badge = (string) get_post_meta($product_id, '_magazin_badge', true);
+      $specs = json_decode((string) get_post_meta($product_id, '_magazin_specs', true), true);
+      $price = (float) $product->get_price();
+      $regular_price = (float) $product->get_regular_price();
+      $discount = $regular_price > $price && $regular_price > 0 ? (int) round((1 - $price / $regular_price) * 100) : 0;
+      $default_size = $sizes ? $sizes[(int) floor(count($sizes) / 2)] : '';
+      $image_ids = array_slice($images, 0, 3);
+      if (!$image_ids) $image_ids = [0];
+      $canonical_url = get_permalink($product_id);
+      $rating_stars = str_repeat('★', max(0, min(5, (int) round($rating)))) . str_repeat('☆', max(0, 5 - (int) round($rating)));
+      $variations = [];
+      if ($product->is_type('variable')) {
+          foreach ($product->get_available_variations() as $variation) {
+              $variation_size = $variation['attributes']['attribute_pa_size'] ?? '';
+              if ($variation_size !== '') $variations[$variation_size] = (int) $variation['variation_id'];
+          }
+      }
+      ?>
+      <nav class="breadcrumbs" aria-label="Хлебные крошки">
+        <a href="<?php echo esc_url(home_url('/')); ?>">Главная</a><span aria-hidden="true">/</span>
+        <a href="<?php echo esc_url(magazin_url('catalog')); ?>">Каталог</a>
+        <?php if ($category_id) : ?><span aria-hidden="true">/</span><a href="<?php echo esc_url(magazin_url('catalog', $category_id)); ?>"><?php echo esc_html($category_name); ?></a><?php endif; ?>
+        <span aria-hidden="true">/</span><span aria-current="page"><?php echo esc_html($product->get_name()); ?></span>
+      </nav>
+      <article class="product" itemscope itemtype="https://schema.org/Product">
+        <meta itemprop="name" content="<?php echo esc_attr($product->get_name()); ?>">
+        <meta itemprop="sku" content="<?php echo esc_attr($product->get_sku() ?: $product_slug); ?>">
+        <?php if ($brand) : ?><meta itemprop="brand" content="<?php echo esc_attr($brand); ?>"><?php endif; ?>
+        <div class="gallery">
+          <div class="gallery__main">
+            <?php if ($badge) : ?><span class="card__badges"><span class="badge badge--sale"><?php echo esc_html($badge); ?></span></span><?php endif; ?>
+            <?php echo wp_get_attachment_image($image_ids[0], 'large', false, ['id' => 'g-main', 'itemprop' => 'image', 'alt' => $product->get_name()]); ?>
+          </div>
+          <div class="gallery__thumbs" role="tablist" aria-label="Фотографии товара">
+            <?php foreach ($image_ids as $index => $image_id) : ?>
+              <button type="button" class="thumb<?php echo $index === 0 ? ' is-active' : ''; ?>" data-image-src="<?php echo esc_url(wp_get_attachment_image_url($image_id, 'large') ?: ''); ?>" role="tab" aria-selected="<?php echo $index === 0 ? 'true' : 'false'; ?>" aria-label="Фото <?php echo (int) ($index + 1); ?>">
+                <?php echo wp_get_attachment_image($image_id, 'woocommerce_thumbnail', false, ['alt' => '']); ?>
+              </button>
+            <?php endforeach; ?>
+          </div>
+        </div>
+        <div class="info">
+          <?php if ($brand) : ?><a class="info__brand" href="<?php echo esc_url(magazin_url('search') . '?q=' . rawurlencode($brand)); ?>"><?php echo esc_html($brand); ?></a><?php endif; ?>
+          <h1 class="info__title" itemprop="name"><?php echo esc_html($product->get_name()); ?></h1>
+          <?php if ($rating > 0) : ?><div class="rating rating--lg" itemprop="aggregateRating" itemscope itemtype="https://schema.org/AggregateRating"><span aria-label="Рейтинг <?php echo esc_attr($rating); ?> из 5"><?php echo esc_html($rating_stars); ?></span><b itemprop="ratingValue"><?php echo esc_html(number_format_i18n($rating, 1)); ?></b><span class="rating__count" itemprop="reviewCount"><?php echo esc_html($review_count); ?> отзывов</span><meta itemprop="bestRating" content="5"></div><?php endif; ?>
+          <div class="info__price price price--lg" itemprop="offers" itemscope itemtype="https://schema.org/Offer">
+            <meta itemprop="priceCurrency" content="<?php echo esc_attr(get_woocommerce_currency()); ?>"><meta itemprop="price" content="<?php echo esc_attr(wc_format_decimal($price)); ?>"><link itemprop="availability" href="https://schema.org/<?php echo $product->is_in_stock() ? 'InStock' : 'OutOfStock'; ?>">
+            <?php if ($regular_price > $price) : ?><del><?php echo wp_kses_post(wc_price($regular_price)); ?></del><?php endif; ?><?php echo wp_kses_post(wc_price($price)); ?><?php if ($discount) : ?><span class="badge badge--sale">−<?php echo (int) $discount; ?>%</span><?php endif; ?>
+          </div>
+          <?php if ($product->get_short_description()) : ?><p class="info__short" itemprop="description"><?php echo wp_kses_post(wpautop($product->get_short_description())); ?></p><?php endif; ?>
+          <?php if ($sizes) : ?><div class="opt"><div class="opt__label">Размер</div><div class="sizes" id="sizes"><?php foreach ($sizes as $size) : ?><button type="button" class="size-btn<?php echo (string) $size === (string) $default_size ? ' is-active' : ''; ?>" data-size="<?php echo esc_attr($size); ?>" aria-pressed="<?php echo (string) $size === (string) $default_size ? 'true' : 'false'; ?>"><?php echo esc_html($size); ?></button><?php endforeach; ?></div></div><?php endif; ?>
+          <div class="info__buy">
+            <button type="button" class="btn btn--accent btn--lg" id="buy" data-add-cart="<?php echo esc_attr($product_slug); ?>" data-wc-id="<?php echo (int) $product_id; ?>"<?php echo $default_size !== '' ? ' data-size="' . esc_attr($default_size) . '"' : ''; ?>>В корзину</button>
+            <button type="button" class="btn btn--ghost btn--lg btn--fav" data-toggle-fav="<?php echo esc_attr($product_slug); ?>" aria-pressed="false"><span class="js-fav-text">В избранное</span></button>
+          </div>
+          <ul class="info__perks"><li>Бесплатная доставка от 300 BYN</li><li>14 дней на возврат</li><li>Гарантия производителя</li></ul>
+          <?php if ($product->get_description()) : ?><section class="info__block"><h2>Описание</h2><div itemprop="description"><?php echo wp_kses_post(apply_filters('the_content', $product->get_description())); ?></div></section><?php endif; ?>
+          <?php if ($brand || $category_name || is_array($specs)) : ?><section class="info__block"><h2>Характеристики</h2><dl class="specs">
+            <?php if ($brand) : ?><div><dt>Бренд</dt><dd><?php echo esc_html($brand); ?></dd></div><?php endif; ?>
+            <?php if ($category_id) : ?><div><dt>Категория</dt><dd><?php echo esc_html($category_name); ?></dd></div><?php endif; ?>
+            <?php foreach (is_array($specs) ? $specs : [] as $key => $value) : ?><div><dt><?php echo esc_html((string) $key); ?></dt><dd><?php echo esc_html((string) $value); ?></dd></div><?php endforeach; ?>
+          </dl></section><?php endif; ?>
+        </div>
+      </article>
+      <?php
+      $related = $category_id ? wc_get_products(['status' => 'publish', 'limit' => 4, 'category' => [$category_id], 'exclude' => [$product_id], 'return' => 'objects']) : [];
+      if ($related) : ?>
+        <section class="section section--tight"><div class="section__head"><h2 class="section__title">Похожие товары</h2><a class="link-more" href="<?php echo esc_url(magazin_url('catalog', $category_id)); ?>">Все: <?php echo esc_html($category_name); ?> →</a></div><div class="product-grid">
+          <?php foreach ($related as $related_product) : ?><a class="product-card" href="<?php echo esc_url(get_permalink($related_product->get_id())); ?>"><?php echo $related_product->get_image('woocommerce_thumbnail'); ?><h3><?php echo esc_html($related_product->get_name()); ?></h3><span><?php echo wp_kses_post($related_product->get_price_html()); ?></span></a><?php endforeach; ?>
+        </div></section>
+      <?php endif; ?>
+      <?php
+      // Текущий товар включён в клиентскую конфигурацию для AJAX корзины.
+      ?>
+      <script>window.SHOP.currentProductVariations = <?php echo wp_json_encode($variations); ?>;</script>
+    <?php endif; ?>
+  </div>
 </main>
-<?php
-get_footer();
+<?php get_footer(); ?>

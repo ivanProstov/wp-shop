@@ -91,7 +91,17 @@ function magazin_description(): string {
         case 'catalog':
             return 'Каталог товаров с фильтрами по цене, бренду и размеру.';
         case 'product':
-            return 'Карточка товара.';
+            if (function_exists('is_product') && is_product()) {
+                $product = wc_get_product(get_queried_object_id());
+                if ($product) {
+                    $description = $product->get_short_description() ?: $product->get_description();
+                    $description = trim(preg_replace('/\\s+/', ' ', wp_strip_all_tags($description)));
+                    if ($description !== '') {
+                        return wp_trim_words($description, 26, '');
+                    }
+                }
+            }
+            return 'Карточка товара интернет-магазина.';
         case 'cart':
             return 'Ваша корзина: товары, количество и итоговая сумма.';
         case 'favorites':
