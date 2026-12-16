@@ -32,6 +32,7 @@ get_header();
       $brand = ($brand_terms && !is_wp_error($brand_terms)) ? reset($brand_terms)->name : '';
       $variation_attributes = $product->is_type('variable') ? $product->get_variation_attributes() : [];
       $available_variations = $product->is_type('variable') ? $product->get_available_variations() : [];
+      $stock_quantity = $product->managing_stock() ? $product->get_stock_quantity() : null;
       $images = array_values(array_filter(array_merge([$product->get_image_id()], $product->get_gallery_image_ids())));
       $rating = (float) get_post_meta($product_id, '_magazin_rating', true);
       $review_count = (int) get_post_meta($product_id, '_magazin_reviews', true);
@@ -80,6 +81,7 @@ get_header();
             <?php if ($product->is_type('grouped')) : ?><span class="grouped-price-prefix">От</span><?php endif; ?><?php if ($regular_price > $price) : ?><del><?php echo wp_kses_post(wc_price($regular_price)); ?></del><?php endif; ?><?php echo wp_kses_post(wc_price($price)); ?><?php if ($discount) : ?><span class="badge badge--sale">−<?php echo (int) $discount; ?>%</span><?php endif; ?>
           </div>
           <?php if ($product->get_short_description()) : ?><p class="info__short" itemprop="description"><?php echo wp_kses_post(wpautop($product->get_short_description())); ?></p><?php endif; ?>
+          <?php if (!$product->is_type('variable') && $product->managing_stock() && $stock_quantity !== null && $product->is_in_stock()) : ?><p class="product-stock">В наличии: <strong><?php echo esc_html((string) $stock_quantity); ?> шт.</strong></p><?php endif; ?>
           <?php if ($product->is_type('variable')) : ?>
             <form class="variable_form" action="<?php echo esc_url(get_permalink($product_id)); ?>" method="post" data-variations="<?php echo esc_attr(wp_json_encode($available_variations)); ?>">
               <?php foreach ($variation_attributes as $attribute_name => $options) :
@@ -105,6 +107,7 @@ get_header();
                   </span>
                 </div>
               <?php endforeach; ?>
+              <p class="product-stock" data-variation-stock aria-live="polite">Выберите вариант, чтобы увидеть остаток.</p>
               <input type="hidden" name="add-to-cart" value="<?php echo (int) $product_id; ?>">
               <input type="hidden" name="product_id" value="<?php echo (int) $product_id; ?>">
               <input type="hidden" name="variation_id" value="0" data-variation-id>

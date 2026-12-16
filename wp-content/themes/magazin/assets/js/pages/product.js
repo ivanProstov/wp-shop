@@ -10,6 +10,7 @@ if (variableForm) {
   const variationInput = variableForm.querySelector('[data-variation-id]');
   const submit = variableForm.querySelector('button[type="submit"]');
   const message = variableForm.querySelector('[data-variation-message]');
+  const stockDisplay = variableForm.querySelector('[data-variation-stock]');
 
   const updateVariation = () => {
     const complete = selects.length > 0 && selects.every((select) => select.value !== '');
@@ -24,6 +25,16 @@ if (variableForm) {
 
     variationInput.value = match ? String(match.variation_id) : '0';
     submit.disabled = !match;
+    if (stockDisplay) {
+      const quantity = Number(match?.max_qty);
+      const hasStockQuantity = match && match.max_qty !== '' && match.max_qty != null
+        && Number.isFinite(quantity) && quantity >= 0;
+      stockDisplay.textContent = !match
+        ? (complete ? '' : 'Выберите вариант, чтобы увидеть остаток.')
+        : hasStockQuantity
+          ? `Осталось ${quantity} шт.`
+          : 'В наличии';
+    }
     message.textContent = !complete
       ? 'Выберите характеристики товара.'
       : match
