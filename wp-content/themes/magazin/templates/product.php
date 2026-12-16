@@ -95,9 +95,36 @@ get_header();
       <?php
       $related = $category_id ? wc_get_products(['status' => 'publish', 'limit' => 4, 'category' => [$category_id], 'exclude' => [$product_id], 'return' => 'objects']) : [];
       if ($related) : ?>
-        <section class="section section--tight"><div class="section__head"><h2 class="section__title">Похожие товары</h2><a class="link-more" href="<?php echo esc_url(magazin_url('catalog', $category_id)); ?>">Все: <?php echo esc_html($category_name); ?> →</a></div><div class="product-grid">
-          <?php foreach ($related as $related_product) : ?><a class="product-card" href="<?php echo esc_url(get_permalink($related_product->get_id())); ?>"><?php echo $related_product->get_image('woocommerce_thumbnail'); ?><h3><?php echo esc_html($related_product->get_name()); ?></h3><span><?php echo wp_kses_post($related_product->get_price_html()); ?></span></a><?php endforeach; ?>
-        </div></section>
+        <section class="section section--tight">
+          <div class="section__head"><h2 class="section__title">Похожие товары</h2><a class="link-more" href="<?php echo esc_url(magazin_url('catalog', $category_id)); ?>">Все: <?php echo esc_html($category_name); ?> →</a></div>
+          <div class="grid">
+            <?php foreach ($related as $related_product) :
+              $related_id = $related_product->get_id();
+              $related_slug = $related_product->get_slug();
+              $related_badge = (string) get_post_meta($related_id, '_magazin_badge', true);
+              $related_price = (float) $related_product->get_price();
+              $related_regular = (float) $related_product->get_regular_price();
+              $related_rating = (float) get_post_meta($related_id, '_magazin_rating', true);
+              $related_reviews = (int) get_post_meta($related_id, '_magazin_reviews', true);
+              $related_brand_terms = get_the_terms($related_id, 'pa_brand');
+              $related_brand = ($related_brand_terms && !is_wp_error($related_brand_terms)) ? reset($related_brand_terms)->name : '';
+              ?>
+              <article class="card reveal" data-id="<?php echo esc_attr($related_slug); ?>">
+                <a class="card__media" href="<?php echo esc_url(get_permalink($related_id)); ?>" aria-label="<?php echo esc_attr($related_product->get_name()); ?>">
+                  <span class="card__badges"><?php if ($related_badge) : ?><span class="badge badge--<?php echo esc_attr($related_badge === 'Хит' ? 'hit' : 'new'); ?>"><?php echo esc_html($related_badge); ?></span><?php endif; ?><?php if ($related_regular > $related_price && $related_regular > 0) : ?><span class="badge badge--sale">−<?php echo (int) round((1 - $related_price / $related_regular) * 100); ?>%</span><?php endif; ?></span>
+                  <?php echo $related_product->get_image('woocommerce_thumbnail', ['loading' => 'lazy', 'decoding' => 'async']); ?>
+                </a>
+                <button type="button" class="fav-btn" data-toggle-fav="<?php echo esc_attr($related_slug); ?>" aria-pressed="false" aria-label="В избранное"><?php echo magazin_icon('heart'); ?></button>
+                <div class="card__body">
+                  <a class="card__title" href="<?php echo esc_url(get_permalink($related_id)); ?>"><?php echo esc_html($related_product->get_name()); ?></a>
+                  <p class="card__sub"><?php echo esc_html(wp_strip_all_tags($related_product->get_short_description())); ?></p>
+                  <?php if ($related_rating > 0) : ?><div class="rating"><span class="stars" aria-label="Рейтинг <?php echo esc_attr($related_rating); ?> из 5"><?php echo esc_html(str_repeat('★', max(0, min(5, (int) round($related_rating)))) . str_repeat('☆', max(0, 5 - (int) round($related_rating)))); ?></span><span class="rating__count"><?php echo (int) $related_reviews; ?> отзывов</span></div><?php endif; ?>
+                  <div class="card__buy"><div class="price"><span class="price__now"><?php echo wp_kses_post(wc_price($related_price)); ?></span><?php if ($related_regular > $related_price) : ?><s class="price__old"><?php echo wp_kses_post(wc_price($related_regular)); ?></s><?php endif; ?></div><button type="button" class="btn btn--accent btn--sm" data-add-cart="<?php echo esc_attr($related_slug); ?>">В корзину</button></div>
+                </div>
+              </article>
+            <?php endforeach; ?>
+          </div>
+        </section>
       <?php endif; ?>
       <?php
       // Текущий товар включён в клиентскую конфигурацию для AJAX корзины.
