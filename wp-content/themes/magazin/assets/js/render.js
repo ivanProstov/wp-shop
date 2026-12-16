@@ -82,7 +82,9 @@ export function productCard(p, opts = {}) {
       <div class="rating">${stars(p.rating)}<span class="rating__count">${reviewsText(p.reviews)}</span></div>
       <div class="card__buy">
         <div class="price">${priceHtml(p)}</div>
-        <button type="button" class="btn btn--accent btn--sm" data-add-cart="${p.id}">В корзину</button>
+        ${p.external
+          ? `<a class="btn btn--accent btn--sm" href="${esc(p.externalUrl)}" target="_blank" rel="nofollow sponsored noopener">${esc(p.buttonText || 'Перейти к товару')}</a>`
+          : `<button type="button" class="btn btn--accent btn--sm" data-add-cart="${p.id}">В корзину</button>`}
       </div>
       ${typeof opts.footer === 'function' ? opts.footer(p) : opts.footer || ''}
     </div>

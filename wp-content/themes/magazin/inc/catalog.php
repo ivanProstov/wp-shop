@@ -55,7 +55,7 @@ function magazin_wc_products(): array {
     $products = wc_get_products([
         'status' => 'publish',
         'limit' => -1,
-        'type' => ['simple', 'variable'],
+        'type' => ['simple', 'variable', 'external'],
         'orderby' => 'date',
         'order' => 'ASC',
         'return' => 'objects',
@@ -129,6 +129,9 @@ function magazin_wc_products(): array {
             'id' => $product->get_slug(),
             'wcId' => $product->get_id(),
             'url' => get_permalink($product->get_id()),
+            'external' => $product->is_type('external'),
+            'externalUrl' => $product->is_type('external') ? $product->get_product_url() : '',
+            'buttonText' => $product->is_type('external') ? $product->get_button_text() : '',
             'cat' => $cat,
             'brand' => $brand,
             'attributes' => $attributes,
@@ -173,7 +176,10 @@ function magazin_product_card(WC_Product $product): void {
         <a class="card__title" href="<?php echo esc_url(get_permalink($id)); ?>"><?php echo esc_html($product->get_name()); ?></a>
         <p class="card__sub"><?php echo esc_html(wp_strip_all_tags($product->get_short_description())); ?></p>
         <?php if ($rating > 0) : ?><div class="rating"><span class="stars" role="img" aria-label="Рейтинг <?php echo esc_attr($rating); ?> из 5"><?php echo esc_html(str_repeat('★', max(0, min(5, (int) round($rating)))) . str_repeat('☆', max(0, 5 - (int) round($rating)))); ?></span><span class="rating__count"><?php echo (int) $reviews; ?> <?php echo esc_html(magazin_russian_plural($reviews, 'отзыв', 'отзыва', 'отзывов')); ?></span></div><?php endif; ?>
-        <div class="card__buy"><div class="price"><span class="price__now"><?php echo wp_kses_post(wc_price($price)); ?></span><?php if ($regular > $price) : ?><s class="price__old"><?php echo wp_kses_post(wc_price($regular)); ?></s><?php endif; ?></div><button type="button" class="btn btn--accent btn--sm" data-add-cart="<?php echo esc_attr($slug); ?>">В корзину</button></div>
+        <div class="card__buy"><div class="price"><span class="price__now"><?php echo wp_kses_post(wc_price($price)); ?></span><?php if ($regular > $price) : ?><s class="price__old"><?php echo wp_kses_post(wc_price($regular)); ?></s><?php endif; ?></div>
+          <?php if ($product->is_type('external')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url($product->get_product_url()); ?>" target="_blank" rel="nofollow sponsored noopener"><?php echo esc_html($product->get_button_text() ?: 'Перейти к товару'); ?></a>
+          <?php else : ?><button type="button" class="btn btn--accent btn--sm" data-add-cart="<?php echo esc_attr($slug); ?>">В корзину</button><?php endif; ?>
+        </div>
       </div>
     </article>
     <?php
