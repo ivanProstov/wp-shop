@@ -4,6 +4,37 @@ import { formatPrice } from '../format.js';
 
 mountLayout();
 
+const reviewsDialog = document.getElementById('reviews');
+if (reviewsDialog instanceof HTMLDialogElement) {
+  const openReviews = () => {
+    if (!reviewsDialog.open) reviewsDialog.showModal();
+    if (window.location.hash !== '#reviews') {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#reviews`);
+    }
+  };
+  document.querySelectorAll('a[href="#reviews"]').forEach((trigger) => {
+    trigger.addEventListener('click', (event) => {
+      event.preventDefault();
+      openReviews();
+    });
+  });
+  reviewsDialog.querySelector('[data-reviews-close]')?.addEventListener('click', () => reviewsDialog.close());
+  reviewsDialog.addEventListener('click', (event) => {
+    const bounds = reviewsDialog.getBoundingClientRect();
+    const clickedOutside = event.clientX < bounds.left
+      || event.clientX > bounds.right
+      || event.clientY < bounds.top
+      || event.clientY > bounds.bottom;
+    if (event.target === reviewsDialog && clickedOutside) reviewsDialog.close();
+  });
+  reviewsDialog.addEventListener('close', () => {
+    if (window.location.hash === '#reviews') {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+  });
+  if (window.location.hash === '#reviews') openReviews();
+}
+
 const variableForm = document.querySelector('.variable_form');
 if (variableForm) {
   const selects = [...variableForm.querySelectorAll('select[name^="attribute_"]')];

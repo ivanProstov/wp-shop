@@ -34,8 +34,8 @@ get_header();
       $available_variations = $product->is_type('variable') ? $product->get_available_variations() : [];
       $stock_quantity = $product->managing_stock() ? $product->get_stock_quantity() : null;
       $images = array_values(array_filter(array_merge([$product->get_image_id()], $product->get_gallery_image_ids())));
-      $rating = (float) get_post_meta($product_id, '_magazin_rating', true);
-      $review_count = (int) get_post_meta($product_id, '_magazin_reviews', true);
+      $rating = (float) $product->get_average_rating();
+      $review_count = (int) $product->get_review_count();
       $badge = (string) get_post_meta($product_id, '_magazin_badge', true);
       $price = (float) $product->get_price();
       if ($product->is_type('grouped')) {
@@ -75,7 +75,7 @@ get_header();
         <div class="info">
           <?php if ($brand) : ?><a class="info__brand" href="<?php echo esc_url(magazin_url('search') . '?q=' . rawurlencode($brand)); ?>"><?php echo esc_html($brand); ?></a><?php endif; ?>
           <h1 class="info__title" itemprop="name"><?php echo esc_html($product->get_name()); ?></h1>
-          <?php if ($rating > 0) : ?><div class="rating rating--lg" itemprop="aggregateRating" itemscope itemtype="https://schema.org/AggregateRating"><span aria-label="Рейтинг <?php echo esc_attr($rating); ?> из 5"><?php echo esc_html($rating_stars); ?></span><b itemprop="ratingValue"><?php echo esc_html(number_format_i18n($rating, 1)); ?></b><span class="rating__count" itemprop="reviewCount"><?php echo esc_html($review_count); ?> отзывов</span><meta itemprop="bestRating" content="5"></div><?php endif; ?>
+          <?php if ($review_count > 0) : ?><a class="rating rating--lg" href="#reviews" aria-label="Рейтинг <?php echo esc_attr($rating); ?> из 5, отзывов: <?php echo (int) $review_count; ?>"><span><?php echo esc_html($rating_stars); ?></span><b><?php echo esc_html(number_format_i18n($rating, 1)); ?></b><span class="rating__count"><?php echo (int) $review_count; ?> <?php echo esc_html(magazin_russian_plural($review_count, 'отзыв', 'отзыва', 'отзывов')); ?></span></a><?php elseif ($product->get_reviews_allowed()) : ?><a class="rating rating--lg" href="#reviews">Оставить первый отзыв</a><?php endif; ?>
           <div class="info__price price price--lg" itemprop="offers" itemscope itemtype="https://schema.org/Offer">
             <meta itemprop="priceCurrency" content="<?php echo esc_attr(get_woocommerce_currency()); ?>"><meta itemprop="price" content="<?php echo esc_attr(wc_format_decimal($price)); ?>"><link itemprop="availability" href="https://schema.org/<?php echo $product->is_in_stock() ? 'InStock' : 'OutOfStock'; ?>">
             <?php if ($product->is_type('variable')) : ?><span data-variation-price><?php echo wp_kses_post($product->get_price_html()); ?></span><?php else : ?><?php if ($product->is_type('grouped')) : ?><span class="grouped-price-prefix">От</span><?php endif; ?><?php if ($regular_price > $price) : ?><del><?php echo wp_kses_post(wc_price($regular_price)); ?></del><?php endif; ?><?php echo wp_kses_post(wc_price($price)); ?><?php if ($discount) : ?><span class="badge badge--sale">−<?php echo (int) $discount; ?>%</span><?php endif; ?><?php endif; ?>
@@ -170,6 +170,16 @@ get_header();
           </dl></section><?php endif; ?>
         </div>
       </article>
+      <?php if ($review_count > 0 || $product->get_reviews_allowed()) : ?>
+        <dialog class="modal modal--reviews product-reviews" id="reviews" aria-labelledby="product-reviews-title">
+          <div class="product-reviews__head">
+            <div><p class="product-reviews__eyebrow">Опыт покупателей</p><h2 id="product-reviews-title">Отзывы о товаре</h2></div>
+            <?php if ($review_count > 0) : ?><div class="product-reviews__summary"><span class="stars" role="img" aria-label="Рейтинг <?php echo esc_attr($rating); ?> из 5"><?php echo esc_html($rating_stars); ?></span><strong><?php echo esc_html(number_format_i18n($rating, 1)); ?></strong><span><?php echo (int) $review_count; ?> <?php echo esc_html(magazin_russian_plural($review_count, 'отзыв', 'отзыва', 'отзывов')); ?></span></div><?php endif; ?>
+            <button type="button" class="product-reviews__close" data-reviews-close aria-label="Закрыть отзывы">×</button>
+          </div>
+          <?php comments_template(); ?>
+        </dialog>
+      <?php endif; ?>
       <?php
       $related = $category_id ? wc_get_products(['status' => 'publish', 'limit' => 4, 'category' => [$category_id], 'exclude' => [$product_id], 'return' => 'objects']) : [];
       if ($related) : ?>
@@ -182,8 +192,8 @@ get_header();
               $related_badge = (string) get_post_meta($related_id, '_magazin_badge', true);
               $related_price = (float) $related_product->get_price();
               $related_regular = (float) $related_product->get_regular_price();
-              $related_rating = (float) get_post_meta($related_id, '_magazin_rating', true);
-              $related_reviews = (int) get_post_meta($related_id, '_magazin_reviews', true);
+              $related_rating = (float) $related_product->get_average_rating();
+              $related_reviews = (int) $related_product->get_review_count();
               $related_brand_terms = get_the_terms($related_id, 'pa_brand');
               $related_brand = ($related_brand_terms && !is_wp_error($related_brand_terms)) ? reset($related_brand_terms)->name : '';
               ?>

@@ -149,8 +149,8 @@ function magazin_wc_products(): array {
             'short' => wp_strip_all_tags($product->get_short_description()),
             'price' => $price,
             'oldPrice' => $old,
-            'rating' => (float) get_post_meta($product->get_id(), '_magazin_rating', true),
-            'reviews' => (int) get_post_meta($product->get_id(), '_magazin_reviews', true),
+            'rating' => (float) $product->get_average_rating(),
+            'reviews' => (int) $product->get_review_count(),
             'badge' => $badge !== '' ? $badge : null,
             'sizes' => $sizes,
             'variations' => $variations ? $variations : new stdClass(),
@@ -177,8 +177,8 @@ function magazin_product_card(WC_Product $product): void {
     $regular = $product->is_type('variable')
         ? (float) $product->get_variation_regular_price('min', false)
         : (float) $product->get_regular_price();
-    $rating = (float) get_post_meta($id, '_magazin_rating', true);
-    $reviews = (int) get_post_meta($id, '_magazin_reviews', true);
+    $rating = (float) $product->get_average_rating();
+    $reviews = (int) $product->get_review_count();
     $badge = (string) get_post_meta($id, '_magazin_badge', true);
     ?>
     <article class="card reveal" data-id="<?php echo esc_attr($slug); ?>">
