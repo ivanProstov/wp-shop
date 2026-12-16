@@ -26,7 +26,7 @@ get_header();
 ?>
 <main id="main">
   <div class="container page-head">
-    <nav class="breadcrumbs" aria-label="Хлебные крошки"><ol><li><a href="<?php echo esc_url(home_url('/')); ?>">Главная</a></li><li aria-current="page">Поиск</li></ol></nav>
+    <nav class="breadcrumbs" id="search-breadcrumbs" aria-label="Хлебные крошки"><ol><li><a href="<?php echo esc_url(home_url('/')); ?>">Главная</a></li><li aria-current="page">Поиск</li></ol></nav>
     <h1 class="page-title">Поиск <small id="search-count" class="page-title__count"><?php echo $q !== '' ? esc_html('найдено: ' . count($results)) : esc_html('все товары: ' . count($results)); ?></small></h1>
     <form class="search search--page" id="search-form" role="search" action="<?php echo esc_url(magazin_url('search')); ?>" method="get">
       <span id="search-icon"><?php echo magazin_icon('search', 18); ?></span>
