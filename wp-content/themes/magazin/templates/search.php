@@ -2,7 +2,7 @@
 /** Серверный поиск WooCommerce с пагинацией. */
 $q = magazin_search_query();
 $page = max(1, absint($_GET['sp'] ?? 1));
-$per_page = 21;
+$per_page = 20;
 $query = [
     'status' => 'publish',
     'limit' => $per_page,

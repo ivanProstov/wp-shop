@@ -78,15 +78,18 @@ get_header();
           <?php if ($rating > 0) : ?><div class="rating rating--lg" itemprop="aggregateRating" itemscope itemtype="https://schema.org/AggregateRating"><span aria-label="Рейтинг <?php echo esc_attr($rating); ?> из 5"><?php echo esc_html($rating_stars); ?></span><b itemprop="ratingValue"><?php echo esc_html(number_format_i18n($rating, 1)); ?></b><span class="rating__count" itemprop="reviewCount"><?php echo esc_html($review_count); ?> отзывов</span><meta itemprop="bestRating" content="5"></div><?php endif; ?>
           <div class="info__price price price--lg" itemprop="offers" itemscope itemtype="https://schema.org/Offer">
             <meta itemprop="priceCurrency" content="<?php echo esc_attr(get_woocommerce_currency()); ?>"><meta itemprop="price" content="<?php echo esc_attr(wc_format_decimal($price)); ?>"><link itemprop="availability" href="https://schema.org/<?php echo $product->is_in_stock() ? 'InStock' : 'OutOfStock'; ?>">
-            <?php if ($product->is_type('grouped')) : ?><span class="grouped-price-prefix">От</span><?php endif; ?><?php if ($regular_price > $price) : ?><del><?php echo wp_kses_post(wc_price($regular_price)); ?></del><?php endif; ?><?php echo wp_kses_post(wc_price($price)); ?><?php if ($discount) : ?><span class="badge badge--sale">−<?php echo (int) $discount; ?>%</span><?php endif; ?>
+            <?php if ($product->is_type('variable')) : ?><span data-variation-price><?php echo wp_kses_post($product->get_price_html()); ?></span><?php else : ?><?php if ($product->is_type('grouped')) : ?><span class="grouped-price-prefix">От</span><?php endif; ?><?php if ($regular_price > $price) : ?><del><?php echo wp_kses_post(wc_price($regular_price)); ?></del><?php endif; ?><?php echo wp_kses_post(wc_price($price)); ?><?php if ($discount) : ?><span class="badge badge--sale">−<?php echo (int) $discount; ?>%</span><?php endif; ?><?php endif; ?>
           </div>
           <?php if ($product->get_short_description()) : ?><p class="info__short" itemprop="description"><?php echo wp_kses_post(wpautop($product->get_short_description())); ?></p><?php endif; ?>
           <?php if (!$product->is_type('variable') && $product->managing_stock() && $stock_quantity !== null && $product->is_in_stock()) : ?><p class="product-stock">В наличии: <strong><?php echo esc_html((string) $stock_quantity); ?> шт.</strong></p><?php endif; ?>
           <?php if ($product->is_type('variable')) : ?>
-            <form class="variable_form" action="<?php echo esc_url(get_permalink($product_id)); ?>" method="post" data-variations="<?php echo esc_attr(wp_json_encode($available_variations)); ?>">
+            <form class="variable_form" action="<?php echo esc_url(get_permalink($product_id)); ?>" method="post" data-variations="<?php echo esc_attr(wp_json_encode($available_variations)); ?>" data-default-price="<?php echo esc_attr($product->get_price_html()); ?>">
               <?php foreach ($variation_attributes as $attribute_name => $options) :
                 $field_name = wc_variation_attribute_name($attribute_name);
                 $field_id = sanitize_title($field_name);
+                $requested_value = isset($_GET[$field_name]) && is_string($_GET[$field_name])
+                    ? sanitize_text_field(wp_unslash($_GET[$field_name]))
+                    : '';
                 ?>
                 <div class="opt">
                   <label class="opt__label" for="<?php echo esc_attr($field_id); ?>"><?php echo esc_html(wc_attribute_label($attribute_name, $product)); ?></label>
@@ -101,7 +104,7 @@ get_header();
                             if ($term && !is_wp_error($term)) $option_label = $term->name;
                         }
                         ?>
-                        <option value="<?php echo esc_attr($option_value); ?>"><?php echo esc_html($option_label); ?></option>
+                        <option value="<?php echo esc_attr($option_value); ?>" <?php selected($requested_value, $option_value); ?>><?php echo esc_html($option_label); ?></option>
                       <?php endforeach; ?>
                     </select>
                   </span>

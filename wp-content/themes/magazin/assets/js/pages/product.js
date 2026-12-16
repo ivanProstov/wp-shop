@@ -1,5 +1,6 @@
 // Контент карточки выводится PHP; этот модуль добавляет только интерактивность.
 import { mountLayout, observeReveals, syncUi } from '../layout.js';
+import { formatPrice } from '../format.js';
 
 mountLayout();
 
@@ -11,6 +12,9 @@ if (variableForm) {
   const submit = variableForm.querySelector('button[type="submit"]');
   const message = variableForm.querySelector('[data-variation-message]');
   const stockDisplay = variableForm.querySelector('[data-variation-stock]');
+  const priceDisplay = document.querySelector('[data-variation-price]');
+  const priceMeta = document.querySelector('meta[itemprop="price"]');
+  const defaultPriceHtml = variableForm.dataset.defaultPrice || '';
 
   const updateVariation = () => {
     const complete = selects.length > 0 && selects.every((select) => select.value !== '');
@@ -25,6 +29,19 @@ if (variableForm) {
 
     variationInput.value = match ? String(match.variation_id) : '0';
     submit.disabled = !match;
+    if (priceDisplay) {
+      if (!match) {
+        priceDisplay.innerHTML = defaultPriceHtml;
+      } else {
+        const price = Number(match.display_price);
+        const regularPrice = Number(match.display_regular_price);
+        const currentPrice = formatPrice(price);
+        priceDisplay.innerHTML = Number.isFinite(regularPrice) && regularPrice > price
+          ? `<del>${formatPrice(regularPrice)}</del> ${currentPrice}`
+          : currentPrice;
+      }
+    }
+    if (priceMeta) priceMeta.content = match ? String(match.display_price) : priceMeta.dataset.defaultPrice || priceMeta.content;
     if (stockDisplay) {
       const quantity = Number(match?.max_qty);
       const hasStockQuantity = match && match.max_qty !== '' && match.max_qty != null
@@ -49,6 +66,8 @@ if (variableForm) {
       updateVariation();
     }
   });
+  if (priceMeta) priceMeta.dataset.defaultPrice = priceMeta.content;
+  updateVariation();
 }
 
 const groupedForm = document.querySelector('.grouped_form');
