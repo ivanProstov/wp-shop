@@ -114,6 +114,10 @@ function magazin_description(): string {
 }
 
 function magazin_front_config(): array {
+    $view = magazin_view();
+    // Страница поиска работает через серверную пагинацию и не должна
+    // отправлять весь каталог в браузер.
+    $products = $view === 'search' ? [] : magazin_wc_products();
     return [
         'urls' => [
             'home' => magazin_url('home'),
@@ -129,7 +133,7 @@ function magazin_front_config(): array {
         'cat' => sanitize_key((string) get_query_var('shop_cat')),
         'productId' => magazin_current_product_slug(),
         'categories' => magazin_wc_categories(),
-        'products' => magazin_wc_products(),
+        'products' => $products,
         'cartCount' => (function_exists('WC') && WC()->cart) ? WC()->cart->get_cart_contents_count() : 0,
         'wcAjax' => esc_url_raw(home_url('/?wc-ajax=')),
     ];
