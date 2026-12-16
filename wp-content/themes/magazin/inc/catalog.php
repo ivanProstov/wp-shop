@@ -13,6 +13,16 @@ function magazin_category_meta(): array {
     ];
 }
 
+function magazin_russian_plural(int $number, string $one, string $few, string $many): string {
+    $number = abs($number);
+    $last_two = $number % 100;
+    $last = $number % 10;
+    if ($last_two >= 11 && $last_two <= 14) return $many;
+    if ($last === 1) return $one;
+    if ($last >= 2 && $last <= 4) return $few;
+    return $many;
+}
+
 function magazin_wc_categories(): array {
     $out = [];
     foreach (magazin_category_meta() as $id => $row) {
@@ -119,4 +129,35 @@ function magazin_wc_products(): array {
         ];
     }
     return $out;
+}
+
+/** Серверная разметка карточки, используемая в каталоге и поиске. */
+function magazin_product_card(WC_Product $product): void {
+    $id = $product->get_id();
+    $slug = $product->get_slug();
+    $price = (float) $product->get_price();
+    $regular = $product->is_type('variable')
+        ? (float) $product->get_variation_regular_price('min', false)
+        : (float) $product->get_regular_price();
+    $rating = (float) get_post_meta($id, '_magazin_rating', true);
+    $reviews = (int) get_post_meta($id, '_magazin_reviews', true);
+    $badge = (string) get_post_meta($id, '_magazin_badge', true);
+    ?>
+    <article class="card reveal" data-id="<?php echo esc_attr($slug); ?>">
+      <a class="card__media" href="<?php echo esc_url(get_permalink($id)); ?>" aria-label="<?php echo esc_attr($product->get_name()); ?>">
+        <span class="card__badges">
+          <?php if ($regular > $price && $regular > 0) : ?><span class="badge badge--sale">−<?php echo (int) round((1 - $price / $regular) * 100); ?>%</span><?php endif; ?>
+          <?php if ($badge === 'hit') : ?><span class="badge badge--hit">Хит</span><?php elseif ($badge === 'new') : ?><span class="badge badge--new">Новинка</span><?php endif; ?>
+        </span>
+        <?php echo $product->get_image('woocommerce_thumbnail', ['loading' => 'lazy', 'decoding' => 'async']); ?>
+      </a>
+      <button type="button" class="fav-btn" data-toggle-fav="<?php echo esc_attr($slug); ?>" aria-pressed="false" aria-label="В избранное"><?php echo magazin_icon('heart'); ?></button>
+      <div class="card__body">
+        <a class="card__title" href="<?php echo esc_url(get_permalink($id)); ?>"><?php echo esc_html($product->get_name()); ?></a>
+        <p class="card__sub"><?php echo esc_html(wp_strip_all_tags($product->get_short_description())); ?></p>
+        <?php if ($rating > 0) : ?><div class="rating"><span class="stars" role="img" aria-label="Рейтинг <?php echo esc_attr($rating); ?> из 5"><?php echo esc_html(str_repeat('★', max(0, min(5, (int) round($rating)))) . str_repeat('☆', max(0, 5 - (int) round($rating)))); ?></span><span class="rating__count"><?php echo (int) $reviews; ?> <?php echo esc_html(magazin_russian_plural($reviews, 'отзыв', 'отзыва', 'отзывов')); ?></span></div><?php endif; ?>
+        <div class="card__buy"><div class="price"><span class="price__now"><?php echo wp_kses_post(wc_price($price)); ?></span><?php if ($regular > $price) : ?><s class="price__old"><?php echo wp_kses_post(wc_price($regular)); ?></s><?php endif; ?></div><button type="button" class="btn btn--accent btn--sm" data-add-cart="<?php echo esc_attr($slug); ?>">В корзину</button></div>
+      </div>
+    </article>
+    <?php
 }
