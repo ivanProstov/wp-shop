@@ -85,7 +85,8 @@ get_header();
           </div>
           <ul class="info__perks"><li>Бесплатная доставка от 300 BYN</li><li>14 дней на возврат</li><li>Гарантия производителя</li></ul>
           <?php if ($product->get_description()) : ?><section class="info__block"><h2>Описание</h2><div itemprop="description"><?php echo wp_kses_post(apply_filters('the_content', $product->get_description())); ?></div></section><?php endif; ?>
-          <?php if ($brand || $category_name || is_array($specs)) : ?><section class="info__block"><h2>Характеристики</h2><dl class="specs">
+          <?php $product_attributes = $product->get_attributes(); ?>
+          <?php if ($brand || $category_id || is_array($specs) || $product_attributes) : ?><section class="info__block"><h2>Характеристики</h2><dl class="specs">
             <?php if ($brand) : ?><div><dt>Бренд</dt><dd><?php echo esc_html($brand); ?></dd></div><?php endif; ?>
             <?php if ($category_id) : ?><div><dt>Категория</dt><dd><?php echo esc_html($category_name); ?></dd></div><?php endif; ?>
             <?php foreach (is_array($specs) ? $specs : [] as $key => $value) :
@@ -102,6 +103,17 @@ get_header();
               }
               ?>
               <div><dt><?php echo esc_html((string) $spec_name); ?></dt><dd><?php echo esc_html((string) $spec_value); ?></dd></div>
+            <?php endforeach; ?>
+            <?php foreach ($product_attributes as $attribute) :
+              $attribute_name = $attribute->get_name();
+              // Бренд и размер уже показаны отдельно в карточке товара.
+              if (in_array($attribute_name, ['pa_brand', 'pa_size'], true)) continue;
+              $attribute_values = $attribute->is_taxonomy()
+                  ? wc_get_product_terms($product_id, $attribute_name, ['fields' => 'names'])
+                  : $attribute->get_options();
+              if (is_wp_error($attribute_values) || !$attribute_values) continue;
+              ?>
+              <div><dt><?php echo esc_html(wc_attribute_label($attribute_name, $product)); ?></dt><dd><?php echo esc_html(implode(', ', array_map('strval', $attribute_values))); ?></dd></div>
             <?php endforeach; ?>
           </dl></section><?php endif; ?>
         </div>
