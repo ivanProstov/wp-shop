@@ -88,7 +88,21 @@ get_header();
           <?php if ($brand || $category_name || is_array($specs)) : ?><section class="info__block"><h2>Характеристики</h2><dl class="specs">
             <?php if ($brand) : ?><div><dt>Бренд</dt><dd><?php echo esc_html($brand); ?></dd></div><?php endif; ?>
             <?php if ($category_id) : ?><div><dt>Категория</dt><dd><?php echo esc_html($category_name); ?></dd></div><?php endif; ?>
-            <?php foreach (is_array($specs) ? $specs : [] as $key => $value) : ?><div><dt><?php echo esc_html((string) $key); ?></dt><dd><?php echo esc_html((string) $value); ?></dd></div><?php endforeach; ?>
+            <?php foreach (is_array($specs) ? $specs : [] as $key => $value) :
+              // Импортированный каталог хранит характеристики списком пар [название, значение].
+              if (is_array($value) && isset($value[0], $value[1])) {
+                  $spec_name = $value[0];
+                  $spec_value = $value[1];
+              } else {
+                  $spec_name = $key;
+                  $spec_value = $value;
+              }
+              if (is_array($spec_value) || is_object($spec_value)) {
+                  $spec_value = implode(', ', array_map('strval', (array) $spec_value));
+              }
+              ?>
+              <div><dt><?php echo esc_html((string) $spec_name); ?></dt><dd><?php echo esc_html((string) $spec_value); ?></dd></div>
+            <?php endforeach; ?>
           </dl></section><?php endif; ?>
         </div>
       </article>
