@@ -113,7 +113,10 @@
 .info__price { margin: 22px 0 6px; align-items: center; }
 .info__short { color: var(--muted); }
 .opt { margin-top: 24px; }
-.opt__label { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
+.opt__label { display: block; font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
+.variable_form__select { display: block; width: min(100%, 360px); min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; }
+.variable_form__message { min-height: 1.4em; margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.variable_form .btn:disabled { opacity: .55; cursor: not-allowed; }
 .info__buy { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .info__buy .btn--accent { flex: 1 1 220px; }
 .btn--fav.is-active { color: var(--accent); border-color: #e3b9a3; background: #fbf1ea; }

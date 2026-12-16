@@ -3,6 +3,43 @@ import { mountLayout, observeReveals, syncUi } from '../layout.js';
 
 mountLayout();
 
+const variableForm = document.querySelector('.variable_form');
+if (variableForm) {
+  const selects = [...variableForm.querySelectorAll('select[name^="attribute_"]')];
+  const variations = JSON.parse(variableForm.dataset.variations || '[]');
+  const variationInput = variableForm.querySelector('[data-variation-id]');
+  const submit = variableForm.querySelector('button[type="submit"]');
+  const message = variableForm.querySelector('[data-variation-message]');
+
+  const updateVariation = () => {
+    const complete = selects.length > 0 && selects.every((select) => select.value !== '');
+    const selected = Object.fromEntries(selects.map((select) => [select.name, select.value]));
+    const match = complete && variations.find((variation) => {
+      if (!variation.is_purchasable || !variation.is_in_stock) return false;
+      return Object.entries(selected).every(([name, value]) => {
+        const variationValue = variation.attributes?.[name] ?? '';
+        return variationValue === '' || variationValue === value;
+      });
+    });
+
+    variationInput.value = match ? String(match.variation_id) : '0';
+    submit.disabled = !match;
+    message.textContent = !complete
+      ? 'Выберите характеристики товара.'
+      : match
+        ? ''
+        : 'Такого варианта сейчас нет в наличии.';
+  };
+
+  selects.forEach((select) => select.addEventListener('change', updateVariation));
+  variableForm.addEventListener('submit', (event) => {
+    if (!variationInput.value || variationInput.value === '0') {
+      event.preventDefault();
+      updateVariation();
+    }
+  });
+}
+
 const groupedForm = document.querySelector('.grouped_form');
 groupedForm?.addEventListener('submit', (event) => {
   const hasSelection = [...groupedForm.querySelectorAll('input[name^="quantity["]')]

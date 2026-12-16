@@ -139,6 +139,7 @@ function magazin_wc_products(): array {
             'url' => get_permalink($product->get_id()),
             'external' => $product->is_type('external'),
             'grouped' => $product->is_type('grouped'),
+            'variable' => $product->is_type('variable'),
             'externalUrl' => $product->is_type('external') ? $product->get_product_url() : '',
             'buttonText' => $product->is_type('external') ? $product->get_button_text() : '',
             'cat' => $cat,
@@ -196,6 +197,7 @@ function magazin_product_card(WC_Product $product): void {
         <div class="card__buy"><div class="price"><span class="price__now"><?php echo wp_kses_post(wc_price($price)); ?></span><?php if ($regular > $price) : ?><s class="price__old"><?php echo wp_kses_post(wc_price($regular)); ?></s><?php endif; ?></div>
           <?php if ($product->is_type('external')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url($product->get_product_url()); ?>" target="_blank" rel="nofollow sponsored noopener"><?php echo esc_html($product->get_button_text() ?: 'Перейти к товару'); ?></a>
           <?php elseif ($product->is_type('grouped')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url(get_permalink($id)); ?>">Выбрать товары</a>
+          <?php elseif ($product->is_type('variable')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url(get_permalink($id)); ?>">Выбрать вариант</a>
           <?php else : ?><button type="button" class="btn btn--accent btn--sm" data-add-cart="<?php echo esc_attr($slug); ?>">В корзину</button><?php endif; ?>
         </div>
       </div>

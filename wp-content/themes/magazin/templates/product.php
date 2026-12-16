@@ -30,8 +30,8 @@ get_header();
       $category_name = $category ? $category->name : 'Каталог';
       $brand_terms = get_the_terms($product_id, 'pa_brand');
       $brand = ($brand_terms && !is_wp_error($brand_terms)) ? reset($brand_terms)->name : '';
-      $size_terms = $product->is_type('variable') ? get_the_terms($product_id, 'pa_size') : [];
-      $sizes = ($size_terms && !is_wp_error($size_terms)) ? wp_list_pluck($size_terms, 'name') : [];
+      $variation_attributes = $product->is_type('variable') ? $product->get_variation_attributes() : [];
+      $available_variations = $product->is_type('variable') ? $product->get_available_variations() : [];
       $images = array_values(array_filter(array_merge([$product->get_image_id()], $product->get_gallery_image_ids())));
       $rating = (float) get_post_meta($product_id, '_magazin_rating', true);
       $review_count = (int) get_post_meta($product_id, '_magazin_reviews', true);
@@ -43,18 +43,10 @@ get_header();
       }
       $regular_price = (float) $product->get_regular_price();
       $discount = $regular_price > $price && $regular_price > 0 ? (int) round((1 - $price / $regular_price) * 100) : 0;
-      $default_size = $sizes ? $sizes[(int) floor(count($sizes) / 2)] : '';
       $image_ids = array_slice($images, 0, 3);
       if (!$image_ids) $image_ids = [0];
       $canonical_url = get_permalink($product_id);
       $rating_stars = str_repeat('★', max(0, min(5, (int) round($rating)))) . str_repeat('☆', max(0, 5 - (int) round($rating)));
-      $variations = [];
-      if ($product->is_type('variable')) {
-          foreach ($product->get_available_variations() as $variation) {
-              $variation_size = $variation['attributes']['attribute_pa_size'] ?? '';
-              if ($variation_size !== '') $variations[$variation_size] = (int) $variation['variation_id'];
-          }
-      }
       ?>
       <nav class="breadcrumbs" aria-label="Хлебные крошки">
         <a href="<?php echo esc_url(home_url('/')); ?>">Главная</a><span aria-hidden="true">/</span>
@@ -88,7 +80,40 @@ get_header();
             <?php if ($product->is_type('grouped')) : ?><span class="grouped-price-prefix">От</span><?php endif; ?><?php if ($regular_price > $price) : ?><del><?php echo wp_kses_post(wc_price($regular_price)); ?></del><?php endif; ?><?php echo wp_kses_post(wc_price($price)); ?><?php if ($discount) : ?><span class="badge badge--sale">−<?php echo (int) $discount; ?>%</span><?php endif; ?>
           </div>
           <?php if ($product->get_short_description()) : ?><p class="info__short" itemprop="description"><?php echo wp_kses_post(wpautop($product->get_short_description())); ?></p><?php endif; ?>
-          <?php if ($sizes) : ?><div class="opt"><div class="opt__label">Размер</div><div class="sizes" id="sizes"><?php foreach ($sizes as $size) : ?><button type="button" class="size-btn<?php echo (string) $size === (string) $default_size ? ' is-active' : ''; ?>" data-size="<?php echo esc_attr($size); ?>" aria-pressed="<?php echo (string) $size === (string) $default_size ? 'true' : 'false'; ?>"><?php echo esc_html($size); ?></button><?php endforeach; ?></div></div><?php endif; ?>
+          <?php if ($product->is_type('variable')) : ?>
+            <form class="variable_form" action="<?php echo esc_url(get_permalink($product_id)); ?>" method="post" data-variations="<?php echo esc_attr(wp_json_encode($available_variations)); ?>">
+              <?php foreach ($variation_attributes as $attribute_name => $options) :
+                $field_name = wc_variation_attribute_name($attribute_name);
+                $field_id = sanitize_title($field_name);
+                ?>
+                <div class="opt">
+                  <label class="opt__label" for="<?php echo esc_attr($field_id); ?>"><?php echo esc_html(wc_attribute_label($attribute_name, $product)); ?></label>
+                  <select class="variable_form__select" id="<?php echo esc_attr($field_id); ?>" name="<?php echo esc_attr($field_name); ?>" required>
+                    <option value="">Выберите значение</option>
+                    <?php foreach ($options as $option) :
+                      $option_value = (string) $option;
+                      $option_label = $option_value;
+                      if (taxonomy_exists($attribute_name)) {
+                          $term = get_term_by('slug', $option_value, $attribute_name);
+                          if ($term && !is_wp_error($term)) $option_label = $term->name;
+                      }
+                      ?>
+                      <option value="<?php echo esc_attr($option_value); ?>"><?php echo esc_html($option_label); ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                </div>
+              <?php endforeach; ?>
+              <input type="hidden" name="add-to-cart" value="<?php echo (int) $product_id; ?>">
+              <input type="hidden" name="product_id" value="<?php echo (int) $product_id; ?>">
+              <input type="hidden" name="variation_id" value="0" data-variation-id>
+              <input type="hidden" name="quantity" value="1">
+              <p class="variable_form__message" data-variation-message aria-live="polite">Выберите характеристики товара.</p>
+              <div class="info__buy">
+                <button type="submit" class="btn btn--accent btn--lg" id="buy" disabled>В корзину</button>
+                <button type="button" class="btn btn--ghost btn--lg btn--fav" data-toggle-fav="<?php echo esc_attr($product_slug); ?>" aria-pressed="false"><span class="js-fav-text">В избранное</span></button>
+              </div>
+            </form>
+<?php endif; ?>
           <?php if ($product->is_type('grouped')) : ?>
             <form class="grouped_form" action="<?php echo esc_url(get_permalink($product_id)); ?>" method="post">
               <?php if ($grouped_children) : ?><p class="grouped-products__intro">Выберите нужные товары и количество. В корзину попадут только позиции с количеством больше нуля.</p><div class="grouped-products">
@@ -110,10 +135,10 @@ get_header();
               </div><div class="grouped-products__actions"><input type="hidden" name="add-to-cart" value="<?php echo (int) $product_id; ?>"><button type="submit" class="btn btn--accent btn--lg" id="buy">Добавить выбранные в корзину</button><button type="button" class="btn btn--ghost btn--lg btn--fav" data-toggle-fav="<?php echo esc_attr($product_slug); ?>" aria-pressed="false"><span class="js-fav-text">В избранное</span></button><span>Количество можно изменить в корзине</span></div><p class="grouped-products__error" data-grouped-error role="alert" hidden>Выбери количество хотя бы у одного товара.</p>
               <?php else : ?><p>В этой группе пока нет доступных товаров.</p><?php endif; ?>
             </form>
-          <?php else : ?>
+          <?php elseif (!$product->is_type('variable')) : ?>
             <div class="info__buy">
               <?php if ($product->is_type('external')) : ?><a class="btn btn--accent btn--lg" id="buy" href="<?php echo esc_url($product->get_product_url()); ?>" target="_blank" rel="nofollow sponsored noopener"><?php echo esc_html($product->get_button_text() ?: 'Перейти к товару'); ?></a>
-              <?php else : ?><button type="button" class="btn btn--accent btn--lg" id="buy" data-add-cart="<?php echo esc_attr($product_slug); ?>" data-wc-id="<?php echo (int) $product_id; ?>"<?php echo $default_size !== '' ? ' data-size="' . esc_attr($default_size) . '"' : ''; ?>>В корзину</button><?php endif; ?>
+              <?php else : ?><button type="button" class="btn btn--accent btn--lg" id="buy" data-add-cart="<?php echo esc_attr($product_slug); ?>" data-wc-id="<?php echo (int) $product_id; ?>">В корзину</button><?php endif; ?>
               <button type="button" class="btn btn--ghost btn--lg btn--fav" data-toggle-fav="<?php echo esc_attr($product_slug); ?>" aria-pressed="false"><span class="js-fav-text">В избранное</span></button>
             </div>
           <?php endif; ?>
@@ -165,7 +190,7 @@ get_header();
                   <p class="card__sub"><?php echo esc_html(wp_strip_all_tags($related_product->get_short_description())); ?></p>
                   <?php if ($related_rating > 0) : ?><div class="rating"><span class="stars" aria-label="Рейтинг <?php echo esc_attr($related_rating); ?> из 5"><?php echo esc_html(str_repeat('★', max(0, min(5, (int) round($related_rating)))) . str_repeat('☆', max(0, 5 - (int) round($related_rating)))); ?></span><span class="rating__count"><?php echo (int) $related_reviews; ?> отзывов</span></div><?php endif; ?>
                   <div class="card__buy"><div class="price"><span class="price__now"><?php echo wp_kses_post(wc_price($related_price)); ?></span><?php if ($related_regular > $related_price) : ?><s class="price__old"><?php echo wp_kses_post(wc_price($related_regular)); ?></s><?php endif; ?></div>
-                    <?php if ($related_product->is_type('external')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url($related_product->get_product_url()); ?>" target="_blank" rel="nofollow sponsored noopener"><?php echo esc_html($related_product->get_button_text() ?: 'Перейти к товару'); ?></a><?php elseif ($related_product->is_type('grouped')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url(get_permalink($related_id)); ?>">Выбрать товары</a><?php else : ?><button type="button" class="btn btn--accent btn--sm" data-add-cart="<?php echo esc_attr($related_slug); ?>">В корзину</button><?php endif; ?>
+                    <?php if ($related_product->is_type('external')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url($related_product->get_product_url()); ?>" target="_blank" rel="nofollow sponsored noopener"><?php echo esc_html($related_product->get_button_text() ?: 'Перейти к товару'); ?></a><?php elseif ($related_product->is_type('grouped')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url(get_permalink($related_id)); ?>">Выбрать товары</a><?php elseif ($related_product->is_type('variable')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url(get_permalink($related_id)); ?>">Выбрать вариант</a><?php else : ?><button type="button" class="btn btn--accent btn--sm" data-add-cart="<?php echo esc_attr($related_slug); ?>">В корзину</button><?php endif; ?>
                   </div>
                 </div>
               </article>
@@ -176,7 +201,6 @@ get_header();
       <?php
       // Текущий товар включён в клиентскую конфигурацию для AJAX корзины.
       ?>
-      <script>window.SHOP.currentProductVariations = <?php echo wp_json_encode($variations); ?>;</script>
     <?php endif; ?>
   </div>
 </main>
