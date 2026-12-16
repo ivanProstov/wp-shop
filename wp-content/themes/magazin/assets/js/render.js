@@ -84,6 +84,8 @@ export function productCard(p, opts = {}) {
         <div class="price">${priceHtml(p)}</div>
         ${p.external
           ? `<a class="btn btn--accent btn--sm" href="${esc(p.externalUrl)}" target="_blank" rel="nofollow sponsored noopener">${esc(p.buttonText || 'Перейти к товару')}</a>`
+          : p.grouped
+            ? `<a class="btn btn--accent btn--sm" href="${productUrl(p.id)}">Выбрать товары</a>`
           : `<button type="button" class="btn btn--accent btn--sm" data-add-cart="${p.id}">В корзину</button>`}
       </div>
       ${typeof opts.footer === 'function' ? opts.footer(p) : opts.footer || ''}

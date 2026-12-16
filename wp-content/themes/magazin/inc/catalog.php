@@ -55,7 +55,7 @@ function magazin_wc_products(): array {
     $products = wc_get_products([
         'status' => 'publish',
         'limit' => -1,
-        'type' => ['simple', 'variable', 'external'],
+        'type' => ['simple', 'variable', 'external', 'grouped'],
         'orderby' => 'date',
         'order' => 'ASC',
         'return' => 'objects',
@@ -106,6 +106,14 @@ function magazin_wc_products(): array {
         if ($product->is_type('variable')) {
             $price = (float) $product->get_variation_price('min', false);
             $regular = (float) $product->get_variation_regular_price('min', false);
+        } elseif ($product->is_type('grouped')) {
+            $child_prices = [];
+            foreach ($product->get_children() as $child_id) {
+                $child = wc_get_product($child_id);
+                if ($child && $child->is_purchasable()) $child_prices[] = (float) $child->get_price();
+            }
+            $price = $child_prices ? min($child_prices) : 0.0;
+            $regular = $price;
         } else {
             $price = (float) $product->get_price();
             $regular = (float) $product->get_regular_price();
@@ -130,6 +138,7 @@ function magazin_wc_products(): array {
             'wcId' => $product->get_id(),
             'url' => get_permalink($product->get_id()),
             'external' => $product->is_type('external'),
+            'grouped' => $product->is_type('grouped'),
             'externalUrl' => $product->is_type('external') ? $product->get_product_url() : '',
             'buttonText' => $product->is_type('external') ? $product->get_button_text() : '',
             'cat' => $cat,
@@ -156,6 +165,14 @@ function magazin_product_card(WC_Product $product): void {
     $id = $product->get_id();
     $slug = $product->get_slug();
     $price = (float) $product->get_price();
+    if ($product->is_type('grouped')) {
+        $child_prices = [];
+        foreach ($product->get_children() as $child_id) {
+            $child = wc_get_product($child_id);
+            if ($child && $child->is_purchasable()) $child_prices[] = (float) $child->get_price();
+        }
+        $price = $child_prices ? min($child_prices) : 0.0;
+    }
     $regular = $product->is_type('variable')
         ? (float) $product->get_variation_regular_price('min', false)
         : (float) $product->get_regular_price();
@@ -178,6 +195,7 @@ function magazin_product_card(WC_Product $product): void {
         <?php if ($rating > 0) : ?><div class="rating"><span class="stars" role="img" aria-label="Рейтинг <?php echo esc_attr($rating); ?> из 5"><?php echo esc_html(str_repeat('★', max(0, min(5, (int) round($rating)))) . str_repeat('☆', max(0, 5 - (int) round($rating)))); ?></span><span class="rating__count"><?php echo (int) $reviews; ?> <?php echo esc_html(magazin_russian_plural($reviews, 'отзыв', 'отзыва', 'отзывов')); ?></span></div><?php endif; ?>
         <div class="card__buy"><div class="price"><span class="price__now"><?php echo wp_kses_post(wc_price($price)); ?></span><?php if ($regular > $price) : ?><s class="price__old"><?php echo wp_kses_post(wc_price($regular)); ?></s><?php endif; ?></div>
           <?php if ($product->is_type('external')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url($product->get_product_url()); ?>" target="_blank" rel="nofollow sponsored noopener"><?php echo esc_html($product->get_button_text() ?: 'Перейти к товару'); ?></a>
+          <?php elseif ($product->is_type('grouped')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url(get_permalink($id)); ?>">Выбрать товары</a>
           <?php else : ?><button type="button" class="btn btn--accent btn--sm" data-add-cart="<?php echo esc_attr($slug); ?>">В корзину</button><?php endif; ?>
         </div>
       </div>

@@ -17,6 +17,13 @@ get_header();
     <?php else :
       $product_id = $product->get_id();
       $product_slug = $product->get_slug();
+      $grouped_children = [];
+      if ($product->is_type('grouped')) {
+          foreach ($product->get_children() as $child_id) {
+              $child = wc_get_product($child_id);
+              if ($child && $child->is_purchasable()) $grouped_children[] = $child;
+          }
+      }
       $terms = get_the_terms($product_id, 'product_cat');
       $category = ($terms && !is_wp_error($terms)) ? reset($terms) : null;
       $category_id = $category ? $category->slug : '';
@@ -30,6 +37,10 @@ get_header();
       $review_count = (int) get_post_meta($product_id, '_magazin_reviews', true);
       $badge = (string) get_post_meta($product_id, '_magazin_badge', true);
       $price = (float) $product->get_price();
+      if ($product->is_type('grouped')) {
+          $group_prices = array_map(static function ($child) { return (float) $child->get_price(); }, $grouped_children);
+          $price = $group_prices ? min($group_prices) : 0.0;
+      }
       $regular_price = (float) $product->get_regular_price();
       $discount = $regular_price > $price && $regular_price > 0 ? (int) round((1 - $price / $regular_price) * 100) : 0;
       $default_size = $sizes ? $sizes[(int) floor(count($sizes) / 2)] : '';
@@ -78,11 +89,20 @@ get_header();
           </div>
           <?php if ($product->get_short_description()) : ?><p class="info__short" itemprop="description"><?php echo wp_kses_post(wpautop($product->get_short_description())); ?></p><?php endif; ?>
           <?php if ($sizes) : ?><div class="opt"><div class="opt__label">Размер</div><div class="sizes" id="sizes"><?php foreach ($sizes as $size) : ?><button type="button" class="size-btn<?php echo (string) $size === (string) $default_size ? ' is-active' : ''; ?>" data-size="<?php echo esc_attr($size); ?>" aria-pressed="<?php echo (string) $size === (string) $default_size ? 'true' : 'false'; ?>"><?php echo esc_html($size); ?></button><?php endforeach; ?></div></div><?php endif; ?>
-          <div class="info__buy">
-            <?php if ($product->is_type('external')) : ?><a class="btn btn--accent btn--lg" id="buy" href="<?php echo esc_url($product->get_product_url()); ?>" target="_blank" rel="nofollow sponsored noopener"><?php echo esc_html($product->get_button_text() ?: 'Перейти к товару'); ?></a>
-            <?php else : ?><button type="button" class="btn btn--accent btn--lg" id="buy" data-add-cart="<?php echo esc_attr($product_slug); ?>" data-wc-id="<?php echo (int) $product_id; ?>"<?php echo $default_size !== '' ? ' data-size="' . esc_attr($default_size) . '"' : ''; ?>>В корзину</button><?php endif; ?>
-            <button type="button" class="btn btn--ghost btn--lg btn--fav" data-toggle-fav="<?php echo esc_attr($product_slug); ?>" aria-pressed="false"><span class="js-fav-text">В избранное</span></button>
-          </div>
+          <?php if ($product->is_type('grouped')) : ?>
+            <form class="grouped_form" action="<?php echo esc_url(get_permalink($product_id)); ?>" method="post">
+              <?php if ($grouped_children) : ?><div class="specs grouped-items">
+                <?php foreach ($grouped_children as $child) : ?><div><dt><a href="<?php echo esc_url(get_permalink($child->get_id())); ?>"><?php echo esc_html($child->get_name()); ?></a><br><?php echo wp_kses_post($child->get_price_html()); ?></dt><dd><label class="visually-hidden" for="quantity-<?php echo (int) $child->get_id(); ?>">Количество: <?php echo esc_html($child->get_name()); ?></label><input id="quantity-<?php echo (int) $child->get_id(); ?>" type="number" name="quantity[<?php echo (int) $child->get_id(); ?>]" value="0" min="0" step="1" class="input-text qty text"></dd></div><?php endforeach; ?>
+              </div><input type="hidden" name="add-to-cart" value="<?php echo (int) $product_id; ?>"><button type="submit" class="btn btn--accent btn--lg" id="buy"><?php echo esc_html($product->single_add_to_cart_text()); ?></button>
+              <?php else : ?><p>В этой группе пока нет доступных товаров.</p><?php endif; ?>
+            </form>
+          <?php else : ?>
+            <div class="info__buy">
+              <?php if ($product->is_type('external')) : ?><a class="btn btn--accent btn--lg" id="buy" href="<?php echo esc_url($product->get_product_url()); ?>" target="_blank" rel="nofollow sponsored noopener"><?php echo esc_html($product->get_button_text() ?: 'Перейти к товару'); ?></a>
+              <?php else : ?><button type="button" class="btn btn--accent btn--lg" id="buy" data-add-cart="<?php echo esc_attr($product_slug); ?>" data-wc-id="<?php echo (int) $product_id; ?>"<?php echo $default_size !== '' ? ' data-size="' . esc_attr($default_size) . '"' : ''; ?>>В корзину</button><?php endif; ?>
+              <button type="button" class="btn btn--ghost btn--lg btn--fav" data-toggle-fav="<?php echo esc_attr($product_slug); ?>" aria-pressed="false"><span class="js-fav-text">В избранное</span></button>
+            </div>
+          <?php endif; ?>
           <ul class="info__perks"><li>Бесплатная доставка от 300 BYN</li><li>14 дней на возврат</li><li>Гарантия производителя</li></ul>
           <?php if ($product->get_description()) : ?><section class="info__block"><h2>Описание</h2><div itemprop="description"><?php echo wp_kses_post(apply_filters('the_content', $product->get_description())); ?></div></section><?php endif; ?>
           <?php $product_attributes = $product->get_attributes(); ?>
@@ -131,7 +151,7 @@ get_header();
                   <p class="card__sub"><?php echo esc_html(wp_strip_all_tags($related_product->get_short_description())); ?></p>
                   <?php if ($related_rating > 0) : ?><div class="rating"><span class="stars" aria-label="Рейтинг <?php echo esc_attr($related_rating); ?> из 5"><?php echo esc_html(str_repeat('★', max(0, min(5, (int) round($related_rating)))) . str_repeat('☆', max(0, 5 - (int) round($related_rating)))); ?></span><span class="rating__count"><?php echo (int) $related_reviews; ?> отзывов</span></div><?php endif; ?>
                   <div class="card__buy"><div class="price"><span class="price__now"><?php echo wp_kses_post(wc_price($related_price)); ?></span><?php if ($related_regular > $related_price) : ?><s class="price__old"><?php echo wp_kses_post(wc_price($related_regular)); ?></s><?php endif; ?></div>
-                    <?php if ($related_product->is_type('external')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url($related_product->get_product_url()); ?>" target="_blank" rel="nofollow sponsored noopener"><?php echo esc_html($related_product->get_button_text() ?: 'Перейти к товару'); ?></a><?php else : ?><button type="button" class="btn btn--accent btn--sm" data-add-cart="<?php echo esc_attr($related_slug); ?>">В корзину</button><?php endif; ?>
+                    <?php if ($related_product->is_type('external')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url($related_product->get_product_url()); ?>" target="_blank" rel="nofollow sponsored noopener"><?php echo esc_html($related_product->get_button_text() ?: 'Перейти к товару'); ?></a><?php elseif ($related_product->is_type('grouped')) : ?><a class="btn btn--accent btn--sm" href="<?php echo esc_url(get_permalink($related_id)); ?>">Выбрать товары</a><?php else : ?><button type="button" class="btn btn--accent btn--sm" data-add-cart="<?php echo esc_attr($related_slug); ?>">В корзину</button><?php endif; ?>
                   </div>
                 </div>
               </article>
