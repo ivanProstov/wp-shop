@@ -1,0 +1,414 @@
+<?php
+/**
+ * Маршруты, шапка данных для скриптов и подключение стилей.
+ * Категории в меню совпадают с assets/js/data.js.
+ */
+
+function magazin_categories(): array {
+    return [
+        ['id' => 'watches', 'name' => 'Часы'],
+        ['id' => 'sneakers', 'name' => 'Кроссовки'],
+        ['id' => 'headphones', 'name' => 'Наушники'],
+        ['id' => 'backpacks', 'name' => 'Рюкзаки'],
+    ];
+}
+
+function magazin_view(): string {
+    if (function_exists('is_product') && is_product()) {
+        return 'product';
+    }
+    if (function_exists('is_cart') && is_cart()) {
+        return 'cart';
+    }
+    if (function_exists('is_checkout') && is_checkout()) {
+        return 'checkout';
+    }
+    $view = get_query_var('shop_view');
+    if (is_string($view) && $view !== '') {
+        return $view;
+    }
+    if (is_front_page()) {
+        return 'index';
+    }
+    return '';
+}
+
+function magazin_cart_url(): string {
+    return function_exists('wc_get_cart_url') ? wc_get_cart_url() : home_url('/cart/');
+}
+
+function magazin_checkout_url(): string {
+    return function_exists('wc_get_checkout_url') ? wc_get_checkout_url() : home_url('/checkout/');
+}
+
+function magazin_current_product_slug(): string {
+    if (function_exists('is_product') && is_product()) {
+        $post = get_queried_object();
+        if ($post instanceof WP_Post) {
+            return $post->post_name;
+        }
+    }
+    return sanitize_key((string) get_query_var('shop_product'));
+}
+
+function magazin_url(string $name, string $arg = ''): string {
+    switch ($name) {
+        case 'catalog':
+            return $arg !== ''
+                ? home_url('/catalog/' . rawurlencode($arg) . '/')
+                : home_url('/catalog/');
+        case 'product':
+            return home_url('/product/' . rawurlencode($arg) . '/');
+        case 'cart':
+            return home_url('/cart/');
+        case 'favorites':
+            return home_url('/favorites/');
+        case 'search':
+            return home_url('/search/');
+        case 'home':
+        default:
+            return home_url('/');
+    }
+}
+
+function magazin_img(string $rel): string {
+    return get_theme_file_uri('assets/img/products/' . ltrim($rel, '/'));
+}
+
+function magazin_search_query(): string {
+    if (!isset($_GET['q'])) {
+        return '';
+    }
+    return sanitize_text_field(wp_unslash($_GET['q']));
+}
+
+function magazin_aria_current(bool $on): string {
+    return $on ? ' aria-current="page"' : '';
+}
+
+function magazin_description(): string {
+    switch (magazin_view()) {
+        case 'catalog':
+            return 'Каталог товаров с фильтрами по цене, бренду и размеру.';
+        case 'product':
+            return 'Карточка товара.';
+        case 'cart':
+            return 'Ваша корзина: товары, количество и итоговая сумма.';
+        case 'favorites':
+            return 'Товары, которые вы добавили в избранное.';
+        case 'search':
+            return 'Поиск по товарам, категориям и брендам.';
+        default:
+            return 'Интернет-магазин: кроссовки, часы, наушники и рюкзаки с доставкой по Беларуси.';
+    }
+}
+
+function magazin_front_config(): array {
+    return [
+        'urls' => [
+            'home' => magazin_url('home'),
+            'catalogAll' => magazin_url('catalog'),
+            'catalog' => home_url('/catalog/%cat%/'),
+            'product' => home_url('/product/%id%/'),
+            'cart' => magazin_cart_url(),
+            'checkout' => magazin_checkout_url(),
+            'favorites' => magazin_url('favorites'),
+            'search' => magazin_url('search'),
+        ],
+        'img' => trailingslashit(get_theme_file_uri('assets/img/products')),
+        'cat' => sanitize_key((string) get_query_var('shop_cat')),
+        'productId' => magazin_current_product_slug(),
+        'categories' => magazin_wc_categories(),
+        'products' => magazin_wc_products(),
+        'cartCount' => (function_exists('WC') && WC()->cart) ? WC()->cart->get_cart_contents_count() : 0,
+        'wcAjax' => esc_url_raw(home_url('/?wc-ajax=')),
+    ];
+}
+
+function magazin_register_rewrites(): void {
+    add_rewrite_rule('^catalog/?$', 'index.php?shop_view=catalog', 'top');
+    add_rewrite_rule('^catalog/([^/]+)/?$', 'index.php?shop_view=catalog&shop_cat=$matches[1]', 'top');
+    // /product/ и /cart/ отдаёт WooCommerce, свои правила на них не вешаем.
+    add_rewrite_rule('^favorites/?$', 'index.php?shop_view=favorites', 'top');
+    add_rewrite_rule('^search/?$', 'index.php?shop_view=search', 'top');
+}
+
+function magazin_activate(): void {
+    magazin_register_rewrites();
+    if (get_option('permalink_structure') === '') {
+        update_option('permalink_structure', '/%postname%/');
+    }
+    flush_rewrite_rules(false);
+    update_option('magazin_rewrite_version', '2');
+}
+
+add_action('after_setup_theme', function () {
+    add_theme_support('title-tag');
+    add_theme_support('woocommerce');
+    add_theme_support('html5', ['search-form', 'gallery', 'caption', 'style', 'script']);
+    remove_action('wp_head', 'print_emoji_detection_script', 7);
+    remove_action('wp_print_styles', 'print_emoji_styles');
+});
+
+add_action('init', function () {
+    magazin_register_rewrites();
+    if (get_option('magazin_rewrite_version') !== '2') {
+        magazin_activate();
+    }
+});
+
+add_action('after_switch_theme', 'magazin_activate');
+
+add_filter('woocommerce_return_to_shop_redirect', function () {
+    return magazin_url('catalog');
+});
+
+add_filter('woocommerce_currency_symbol', function (string $symbol, string $currency): string {
+    return $currency === 'BYN' ? 'BYN' : $symbol;
+}, 10, 2);
+
+add_filter('woocommerce_cod_process_payment_order_status', function (): string {
+    return 'pending';
+});
+
+// «Оплата при доставке» не требует онлайн-оплаты: со страницы order-pay
+// сразу на благодарность, без кнопки «Оплатить заказ».
+add_action('template_redirect', function () {
+    if (!function_exists('is_wc_endpoint_url') || !is_wc_endpoint_url('order-pay')) {
+        return;
+    }
+    $order_id = absint(get_query_var('order-pay'));
+    $order = $order_id ? wc_get_order($order_id) : false;
+    if (!$order instanceof WC_Order || $order->get_payment_method() !== 'cod') {
+        return;
+    }
+    wp_safe_redirect($order->get_checkout_order_received_url());
+    exit;
+}, 1);
+
+add_action('woocommerce_before_customer_login_form', function (): void {
+    echo '<header class="magazin-account__head"><p class="eyebrow">Кабинет</p><h1 class="page-title">Личный кабинет</h1></header>';
+}, 1);
+
+add_action('woocommerce_order_details_before_order_table', function (): void {
+    if (!function_exists('is_order_received_page') || !is_order_received_page()) {
+        return;
+    }
+    echo '<p class="magazin-order-note" role="status">Заказ сформирован. Мы свяжемся с вами для подтверждения.</p>';
+});
+
+add_filter('woocommerce_valid_order_statuses_for_cancel', static function (): array {
+    return [];
+});
+
+add_filter('woocommerce_my_account_my_orders_actions', function (array $actions, $order): array {
+    unset($actions['cancel']);
+    if ($order instanceof WC_Order && $order->get_payment_method() === 'cod') {
+        unset($actions['pay']);
+    }
+    return $actions;
+}, 10, 2);
+
+add_filter('wc_order_statuses', function (array $statuses): array {
+    if (isset($statuses['wc-pending'])) {
+        $statuses['wc-pending'] = 'В ожидании';
+    }
+    return $statuses;
+});
+
+// В языковом пакете WooCommerce поле email остаётся «Email». На витрине пишем по-русски.
+add_filter('load_script_translations', function ($translations, $file, $handle, $domain) {
+    if ($domain !== 'woocommerce' || !is_string($translations) || $translations === '') {
+        return $translations;
+    }
+    $data = json_decode($translations, true);
+    if (!is_array($data) || empty($data['locale_data']['messages']['Email'][0])) {
+        return $translations;
+    }
+    if ($data['locale_data']['messages']['Email'][0] !== 'Email') {
+        return $translations;
+    }
+    $data['locale_data']['messages']['Email'][0] = 'Электронная почта';
+    return wp_json_encode($data);
+}, 10, 4);
+
+add_filter('query_vars', function (array $vars): array {
+    $vars[] = 'shop_view';
+    $vars[] = 'shop_cat';
+    $vars[] = 'shop_product';
+    return $vars;
+});
+
+add_filter('pre_handle_404', function ($pre) {
+    if (get_query_var('shop_view')) {
+        return true;
+    }
+    return $pre;
+});
+
+add_filter('redirect_canonical', function ($redirect) {
+    if (get_query_var('shop_view')) {
+        return false;
+    }
+    return $redirect;
+});
+
+add_action('wp', function () {
+    if (!get_query_var('shop_view')) {
+        return;
+    }
+    global $wp_query;
+    $wp_query->is_404 = false;
+    $wp_query->is_home = false;
+    $wp_query->is_front_page = false;
+});
+
+add_action('template_redirect', function () {
+    if (!get_query_var('shop_view')) {
+        return;
+    }
+    global $wp_query;
+    $wp_query->is_404 = false;
+    status_header(200);
+});
+
+add_filter('template_include', function (string $template): string {
+    $map = [
+        'catalog' => 'templates/catalog.php',
+        'favorites' => 'templates/favorites.php',
+        'search' => 'templates/search.php',
+    ];
+    $view = get_query_var('shop_view');
+    if (is_string($view) && isset($map[$view])) {
+        return get_theme_file_path($map[$view]);
+    }
+    return $template;
+});
+
+add_filter('document_title_parts', function (array $parts): array {
+    $titles = [
+        'index' => 'Магазин — кроссовки, часы, наушники и рюкзаки',
+        'catalog' => 'Каталог',
+        'product' => 'Товар',
+        'cart' => 'Корзина',
+        'checkout' => 'Оформление заказа',
+        'favorites' => 'Избранное',
+        'search' => 'Поиск',
+    ];
+    $view = magazin_view();
+    $keep_product_title = $view === 'product' && function_exists('is_product') && is_product();
+    if (!$keep_product_title && isset($titles[$view])) {
+        $parts['title'] = $titles[$view];
+    }
+    if ($view === 'index') {
+        unset($parts['site'], $parts['tagline']);
+    }
+    return $parts;
+});
+
+add_filter('body_class', function (array $classes): array {
+    $view = magazin_view();
+    if ($view !== '') {
+        $classes[] = 'shop-' . sanitize_html_class($view);
+    }
+    return $classes;
+});
+
+function magazin_head_boot(): void {
+    if (is_admin()) {
+        return;
+    }
+    echo "<script>document.documentElement.classList.add('js')</script>\n";
+    $json = wp_json_encode(
+        magazin_front_config(),
+        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+    );
+    if (!is_string($json)) {
+        $json = '{}';
+    }
+    echo '<script>window.SHOP = ' . $json . ";</script>\n";
+    echo "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n";
+    echo "<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n";
+    echo '<link rel="icon" type="image/svg+xml" href="' . esc_url(get_theme_file_uri('assets/favicon.svg')) . "\">\n";
+    echo "<meta name=\"theme-color\" content=\"#ffffff\">\n";
+    echo '<meta name="description" content="' . esc_attr(magazin_description()) . "\">\n";
+}
+add_action('wp_head', 'magazin_head_boot', 0);
+
+function magazin_enqueue_assets(): void {
+    if (is_admin()) {
+        return;
+    }
+    wp_enqueue_style(
+        'magazin-fonts',
+        'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap',
+        [],
+        null
+    );
+
+    $styles = [
+        'magazin-base' => ['base.css', ['magazin-fonts']],
+        'magazin-layout' => ['layout.css', ['magazin-base']],
+        'magazin-components' => ['components.css', ['magazin-layout']],
+        'magazin-pages' => ['pages.css', ['magazin-components']],
+    ];
+    foreach ($styles as $handle => [$file, $deps]) {
+        $rel = 'assets/css/' . $file;
+        $path = get_theme_file_path($rel);
+        wp_enqueue_style($handle, get_theme_file_uri($rel), $deps, file_exists($path) ? (string) filemtime($path) : MAGAZIN_VERSION);
+    }
+
+    $scripts = [
+        'index' => 'pages/home.js',
+        'catalog' => 'pages/category.js',
+        'product' => 'pages/product.js',
+        'favorites' => 'pages/favorites.js',
+        'search' => 'pages/search.js',
+        'cart' => 'boot.js',
+        'checkout' => 'boot.js',
+    ];
+    $view = magazin_view();
+    if (!isset($scripts[$view])) {
+        $scripts[$view] = 'boot.js';
+    }
+    $rel = 'assets/js/' . $scripts[$view];
+    $path = get_theme_file_path($rel);
+    wp_enqueue_script(
+        'magazin-page',
+        get_theme_file_uri($rel),
+        [],
+        file_exists($path) ? (string) filemtime($path) : MAGAZIN_VERSION,
+        true
+    );
+}
+add_action('wp_enqueue_scripts', 'magazin_enqueue_assets');
+
+function magazin_enqueue_woocommerce_skin(): void {
+    if (is_admin()) {
+        return;
+    }
+    $rel = 'assets/css/woocommerce.css';
+    $path = get_theme_file_path($rel);
+    $deps = wp_style_is('woocommerce-general', 'registered') ? ['woocommerce-general', 'magazin-pages'] : ['magazin-pages'];
+    wp_enqueue_style('magazin-wc', get_theme_file_uri($rel), $deps, file_exists($path) ? (string) filemtime($path) : MAGAZIN_VERSION);
+}
+add_action('wp_enqueue_scripts', 'magazin_enqueue_woocommerce_skin', 100);
+
+function magazin_dequeue_core_styles(): void {
+    if (is_admin()) {
+        return;
+    }
+    wp_dequeue_style('wp-block-library');
+    wp_dequeue_style('wp-block-library-theme');
+    wp_dequeue_style('classic-theme-styles');
+    wp_dequeue_style('global-styles');
+}
+add_action('wp_enqueue_scripts', 'magazin_dequeue_core_styles', 100);
+
+function magazin_module_tag(string $tag, string $handle, string $src): string {
+    if ($handle !== 'magazin-page') {
+        return $tag;
+    }
+    return '<script type="module" src="' . esc_url($src) . '" id="magazin-page-js"></script>' . "\n";
+}
+add_filter('script_loader_tag', 'magazin_module_tag', 10, 3);

@@ -1,0 +1,31 @@
+# WordPress core (managed separately; commit the custom theme instead)
+/wp-admin/
+/wp-includes/
+/wp-*.php
+/index.php
+/xmlrpc.php
+/license.txt
+/readme.html
+
+# Local configuration, credentials, and database exports
+/wp-config.php
+/.env
+/.env.*
+*.sql
+*.sql.gz
+*.dump
+*.pem
+*.key
+*.p12
+*.pfx
+
+# WordPress generated files
+/wp-content/uploads/
+/wp-content/cache/
+/wp-content/upgrade/
+/wp-content/backup*/
+
+# OS/editor files
+.DS_Store
+.idea/
+.vscode/
