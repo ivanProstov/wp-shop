@@ -70,6 +70,20 @@ function magazin_wc_products(): array {
         $brands = taxonomy_exists('pa_brand') ? wp_get_post_terms($product->get_id(), 'pa_brand') : [];
         $brand = (!is_wp_error($brands) && $brands) ? $brands[0]->name : '';
 
+        $attributes = [];
+        foreach ($product->get_attributes() as $attribute) {
+            $attribute_name = $attribute->get_name();
+            if (in_array($attribute_name, ['pa_brand', 'pa_size'], true)) continue;
+            $attribute_label = wc_attribute_label($attribute_name, ['product' => $product]);
+            if ($attribute->is_taxonomy()) {
+                $attribute_values = wc_get_product_terms($product->get_id(), $attribute_name, ['fields' => 'names']);
+            } else {
+                $attribute_values = $attribute->get_options();
+            }
+            if (!is_array($attribute_values) || !$attribute_values) continue;
+            $attributes[$attribute_label] = array_values(array_filter(array_map('strval', $attribute_values), 'strlen'));
+        }
+
         $sizes = [];
         $variations = [];
         if ($product->is_type('variable')) {
@@ -118,6 +132,7 @@ function magazin_wc_products(): array {
             'url' => get_permalink($product->get_id()),
             'cat' => $cat,
             'brand' => $brand,
+            'attributes' => $attributes,
             'name' => $product->get_name(),
             'short' => wp_strip_all_tags($product->get_short_description()),
             'price' => $price,

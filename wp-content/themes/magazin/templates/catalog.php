@@ -16,9 +16,13 @@ $price_min = $prices ? (int) floor(min($prices) / 10) * 10 : 0;
 $price_max = $prices ? (int) ceil(max($prices) / 10) * 10 : 0;
 $brands = [];
 $sizes = [];
+$extra_attributes = [];
 foreach ($items as $item) {
     if ($item['brand'] !== '') $brands[$item['brand']] = ($brands[$item['brand']] ?? 0) + 1;
     foreach ($item['sizes'] as $size) $sizes[(string) $size] = true;
+    foreach (($item['attributes'] ?? []) as $label => $values) {
+        foreach ($values as $value) $extra_attributes[$label][$value] = ($extra_attributes[$label][$value] ?? 0) + 1;
+    }
 }
 uksort($brands, 'strnatcasecmp');
 $sizes = array_keys($sizes);
@@ -65,6 +69,11 @@ get_header();
       <?php if ($brands) : ?><section class="filters__block"><h2 class="filters__title">Бренд</h2><div class="checks">
         <?php foreach ($brands as $brand => $brand_count) : ?><label class="check"><input type="checkbox" value="<?php echo esc_attr($brand); ?>" data-brand><span class="check__box"></span><span class="check__label"><?php echo esc_html($brand); ?></span><b><?php echo (int) $brand_count; ?></b></label><?php endforeach; ?>
       </div></section><?php endif; ?>
+      <?php foreach ($extra_attributes as $attribute_label => $values) : ksort($values, SORT_NATURAL | SORT_FLAG_CASE); ?>
+        <section class="filters__block"><h2 class="filters__title"><?php echo esc_html($attribute_label); ?></h2><div class="checks">
+          <?php foreach ($values as $value => $value_count) : ?><label class="check"><input type="checkbox" value="<?php echo esc_attr($value); ?>" data-attribute="<?php echo esc_attr($attribute_label); ?>"><span class="check__box"></span><span class="check__label"><?php echo esc_html($value); ?></span><b><?php echo (int) $value_count; ?></b></label><?php endforeach; ?>
+        </div></section>
+      <?php endforeach; ?>
       <?php if ($cat && $cat['sizeLabel'] && $sizes) : ?><section class="filters__block"><h2 class="filters__title"><?php echo esc_html($cat['sizeLabel']); ?></h2><div class="sizes"><?php foreach ($sizes as $size) : ?><button type="button" class="size-btn" data-size="<?php echo esc_attr($size); ?>" aria-pressed="false"><?php echo esc_html($size); ?></button><?php endforeach; ?></div></section><?php endif; ?>
       <div class="filters__foot"><button type="button" class="btn btn--ghost btn--sm" id="filters-reset">Сбросить</button><button type="button" class="btn btn--accent btn--sm" id="filters-apply">Показать</button></div>
     </aside>

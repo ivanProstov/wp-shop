@@ -27,6 +27,7 @@ const state = {
   max: HI,
   brands: new Set(),
   sizes: new Set(),
+  attributes: new Map(),
   sort: ['popular', 'price-asc', 'price-desc', 'discount', 'rating', 'new'].includes(params.get('sort')) ? params.get('sort') : 'popular',
 };
 
@@ -57,7 +58,8 @@ function filtered() {
       p.price >= state.min &&
       p.price <= state.max &&
       (!state.brands.size || state.brands.has(p.brand)) &&
-      (!state.sizes.size || p.sizes.some((s) => state.sizes.has(s))),
+      (!state.sizes.size || p.sizes.some((s) => state.sizes.has(s))) &&
+      [...state.attributes].every(([label, values]) => values.size === 0 || (p.attributes?.[label] || []).some((value) => values.has(value))),
   );
   const by = {
     popular: (a, b) => b.reviews - a.reviews,
@@ -71,16 +73,17 @@ function filtered() {
 }
 
 function activeCount() {
-  return (state.min > LO || state.max < HI ? 1 : 0) + state.brands.size + state.sizes.size;
+  return (state.min > LO || state.max < HI ? 1 : 0) + state.brands.size + state.sizes.size + [...state.attributes.values()].reduce((sum, values) => sum + values.size, 0);
 }
 
 function renderChips() {
   const chips = [];
   if (state.min > LO || state.max < HI) chips.push(['price', '', `Цена: ${state.min}–${state.max} BYN`]);
-  state.brands.forEach((b) => chips.push(['brand', b, `Бренд: ${esc(b)}`]));
+  state.brands.forEach((b) => chips.push(['brand', b, `Бренд: ${esc(b)}`, '']));
   state.sizes.forEach((s) => chips.push(['size', s, `${cat.sizeLabel.split(',')[0]}: ${s}`]));
+  state.attributes.forEach((values, label) => values.forEach((value) => chips.push(['attribute', value, `${esc(label)}: ${esc(value)}`, label])));
   const chipsHtml = chips.length
-    ? chips.map(([t, v, l]) => `<button type="button" class="chip" data-chip="${t}" data-value="${esc(v)}">${l} <span aria-hidden="true">×</span></button>`).join('') +
+    ? chips.map(([t, v, l, label = '']) => `<button type="button" class="chip" data-chip="${t}" data-value="${esc(v)}" data-label="${esc(label)}">${l} <span aria-hidden="true">×</span></button>`).join('') +
       `<button type="button" class="chip-reset" data-chip="all">Сбросить всё</button>`
     : '';
   if ($('chips').innerHTML !== chipsHtml) $('chips').innerHTML = chipsHtml;
@@ -153,7 +156,9 @@ function reset() {
   state.max = HI;
   state.brands.clear();
   state.sizes.clear();
+  state.attributes.clear();
   filtersEl.querySelectorAll('[data-brand]').forEach((c) => (c.checked = false));
+  filtersEl.querySelectorAll('[data-attribute]').forEach((c) => (c.checked = false));
   filtersEl.querySelectorAll('.size-btn').forEach((b) => { b.classList.remove('is-active'); b.setAttribute('aria-pressed', 'false'); });
   paintRange();
   refine();
@@ -174,8 +179,18 @@ pMax.addEventListener('change', () => {
 });
 filtersEl.addEventListener('change', (e) => {
   const c = e.target.closest('[data-brand]');
-  if (!c) return;
-  c.checked ? state.brands.add(c.value) : state.brands.delete(c.value);
+  if (c) {
+    c.checked ? state.brands.add(c.value) : state.brands.delete(c.value);
+    refine();
+    return;
+  }
+  const attr = e.target.closest('[data-attribute]');
+  if (!attr) return;
+  const label = attr.dataset.attribute;
+  if (!state.attributes.has(label)) state.attributes.set(label, new Set());
+  const values = state.attributes.get(label);
+  attr.checked ? values.add(attr.value) : values.delete(attr.value);
+  if (!values.size) state.attributes.delete(label);
   refine();
 });
 filtersEl.addEventListener('click', (e) => {
@@ -199,6 +214,12 @@ document.addEventListener('click', (e) => {
   if (t === 'all') return reset();
   if (t === 'price') { state.min = LO; state.max = HI; paintRange(); }
   if (t === 'brand') { state.brands.delete(value); filtersEl.querySelectorAll('[data-brand]').forEach((c) => { if (c.value === value) c.checked = false; }); }
+  if (t === 'attribute') {
+    const values = state.attributes.get(chip.dataset.label);
+    values?.delete(value);
+    if (values && !values.size) state.attributes.delete(chip.dataset.label);
+    filtersEl.querySelectorAll('[data-attribute]').forEach((c) => { if (c.dataset.attribute === chip.dataset.label && c.value === value) c.checked = false; });
+  }
   if (t === 'size') {
     state.sizes.delete(Number(value));
     filtersEl.querySelectorAll('.size-btn').forEach((b) => { if (b.dataset.size === value) { b.classList.remove('is-active'); b.setAttribute('aria-pressed', 'false'); } });
