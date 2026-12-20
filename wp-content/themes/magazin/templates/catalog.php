@@ -2,18 +2,44 @@
 /** Каталог: товары и заголовки отдаются сервером; JS отвечает за фильтры. */
 $cat_id = sanitize_key((string) get_query_var('shop_cat'));
 $all_categories = magazin_wc_categories();
+$all_categories_tree = magazin_wc_categories_tree();
+
 $cat = null;
 foreach ($all_categories as $candidate) {
     if ($candidate['id'] === $cat_id) { $cat = $candidate; break; }
 }
 $all_items = magazin_wc_products();
-$items = $all_items;
-$items = array_values(array_filter($items, static function ($item) use ($cat_id) {
-    return $cat_id === '' || $item['cat'] === $cat_id;
+
+// Разрешаем товары выбранной категории и всех её потомков
+$allowed_slugs = [];
+if ($cat_id !== '') {
+    $cat_term = get_term_by('slug', $cat_id, 'product_cat');
+    if ($cat_term instanceof WP_Term) {
+        $allowed_slugs[] = $cat_term->slug;
+        foreach (get_term_children($cat_term->term_id, 'product_cat') as $child_id) {
+            $child = get_term($child_id, 'product_cat');
+            if ($child instanceof WP_Term) {
+                $allowed_slugs[] = $child->slug;
+            }
+        }
+    }
+}
+
+$items = array_values(array_filter($all_items, static function ($item) use ($cat_id, $allowed_slugs) {
+    if ($cat_id === '') {
+        return true;
+    }
+    if (!$allowed_slugs) {
+        return false;
+    }
+    $cats = $item['cats'] ?? [$item['cat']];
+    return (bool) array_intersect($cats, $allowed_slugs);
 }));
+
 $prices = array_column($items, 'price');
 $price_min = $prices ? (int) floor(min($prices) / 10) * 10 : 0;
 $price_max = $prices ? (int) ceil(max($prices) / 10) * 10 : 0;
+
 $brands = [];
 $sizes = [];
 $extra_attributes = [];
@@ -24,14 +50,43 @@ foreach ($items as $item) {
         foreach ($values as $value) $extra_attributes[$label][$value] = ($extra_attributes[$label][$value] ?? 0) + 1;
     }
 }
+
 uksort($brands, 'strnatcasecmp');
 $sizes = array_keys($sizes);
 sort($sizes, SORT_NUMERIC);
+
 $page = max(1, absint($_GET['page'] ?? 1));
 $page_size = 21;
 $total = count($items);
 usort($items, static function ($a, $b) { return $b['reviews'] <=> $a['reviews']; });
+$pages = max(1, (int) ceil($total / $page_size));
+if ($page > $pages) {
+    $page = $pages;
+}
 $page_items = array_slice($items, ($page - 1) * $page_size, $page_size);
+$catalog_base = magazin_url('catalog', $cat_id);
+$catalog_page_url = static function (int $n) use ($catalog_base): string {
+    return $n > 1 ? add_query_arg('page', $n, $catalog_base) : $catalog_base;
+};
+
+// Карта: slug категории => [она сама + все потомки] — для счётчиков
+$cat_branch = [];
+foreach ($all_categories as $c) {
+    $t = get_term_by('slug', $c['id'], 'product_cat');
+    if (!($t instanceof WP_Term)) {
+        $cat_branch[$c['id']] = [$c['id']];
+        continue;
+    }
+    $slugs = [$t->slug];
+    foreach (get_term_children($t->term_id, 'product_cat') as $child_id) {
+        $child = get_term($child_id, 'product_cat');
+        if ($child instanceof WP_Term) {
+            $slugs[] = $child->slug;
+        }
+    }
+    $cat_branch[$c['id']] = array_values(array_unique($slugs));
+}
+
 get_header();
 ?>
 <main id="main">
@@ -53,12 +108,15 @@ get_header();
     <div class="filters-backdrop" id="filters-backdrop"></div>
     <aside class="filters" id="filters" aria-label="Фильтры">
       <div class="filters__head"><strong>Фильтры</strong><button type="button" class="icon-btn" id="filters-close" aria-label="Закрыть фильтры"><?php echo magazin_icon('close'); ?></button></div>
-      <section class="filters__block"><h2 class="filters__title">Категории</h2><ul class="filters__cats">
-        <li><a class="filters__cat<?php echo $cat_id === '' ? ' is-active' : ''; ?>" href="<?php echo esc_url(magazin_url('catalog')); ?>"><span>Все товары</span><b><?php echo count($all_items); ?></b></a></li>
-        <?php foreach ($all_categories as $category) : $count = count(array_filter($all_items, static function ($item) use ($category) { return $item['cat'] === $category['id']; })); ?>
-          <li><a class="filters__cat<?php echo $cat_id === $category['id'] ? ' is-active' : ''; ?>" href="<?php echo esc_url(magazin_url('catalog', $category['id'])); ?>"><span><?php echo esc_html($category['name']); ?></span><b><?php echo (int) $count; ?></b></a></li>
-        <?php endforeach; ?>
-      </ul></section>
+      <section class="filters__block">
+        <h2 class="filters__title">Категории</h2>
+        <ul class="filters__cats">
+          <li>
+            <a class="filters__cat<?php echo $cat_id === '' ? ' is-active' : ''; ?>" href="<?php echo esc_url(magazin_url('catalog')); ?>"><span>Все товары</span><b><?php echo count($all_items); ?></b></a>
+          </li>
+          <?php magazin_render_categories_tree($all_categories_tree, $all_items, $cat_id, $cat_branch); ?>
+        </ul>
+      </section>
       <section class="filters__block"><h2 class="filters__title">Цена, BYN</h2><div class="price-inputs">
         <label><span class="visually-hidden">Цена от</span><input type="number" inputmode="numeric" id="p-min" min="<?php echo $price_min; ?>" max="<?php echo $price_max; ?>" placeholder="от <?php echo $price_min; ?>"></label>
         <label><span class="visually-hidden">Цена до</span><input type="number" inputmode="numeric" id="p-max" min="<?php echo $price_min; ?>" max="<?php echo $price_max; ?>" placeholder="до <?php echo $price_max; ?>"></label>
@@ -79,6 +137,15 @@ get_header();
     </aside>
     <section class="catalog__main" id="catalog-main" aria-live="polite">
       <?php if ($page_items) : ?><div class="grid"><?php foreach ($page_items as $item) : $product = wc_get_product($item['wcId']); if ($product) magazin_product_card($product); endforeach; ?></div><?php else : ?><div class="empty"><h2 class="empty__title">Товаров пока нет</h2><p class="empty__text">В этой категории пока нет опубликованных товаров.</p></div><?php endif; ?>
+      <?php if ($pages > 1) : ?>
+        <nav class="pager" aria-label="Страницы">
+          <?php if ($page > 1) : ?><a class="pager__btn" href="<?php echo esc_url($catalog_page_url($page - 1)); ?>">Назад</a><?php else : ?><span class="pager__btn" aria-disabled="true">Назад</span><?php endif; ?>
+          <?php for ($i = 1; $i <= $pages; $i++) : ?>
+            <?php if ($i === $page) : ?><span class="pager__btn is-current" aria-current="page"><?php echo (int) $i; ?></span><?php else : ?><a class="pager__btn" href="<?php echo esc_url($catalog_page_url($i)); ?>"><?php echo (int) $i; ?></a><?php endif; ?>
+          <?php endfor; ?>
+          <?php if ($page < $pages) : ?><a class="pager__btn" href="<?php echo esc_url($catalog_page_url($page + 1)); ?>">Дальше</a><?php else : ?><span class="pager__btn" aria-disabled="true">Дальше</span><?php endif; ?>
+        </nav>
+      <?php endif; ?>
     </section>
   </div>
 </main>

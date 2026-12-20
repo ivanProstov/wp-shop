@@ -141,7 +141,12 @@ function magazin_front_config(): array {
 
 function magazin_register_rewrites(): void {
     add_rewrite_rule('^catalog/?$', 'index.php?shop_view=catalog', 'top');
-    add_rewrite_rule('^catalog/([^/]+)/?$', 'index.php?shop_view=catalog&shop_cat=$matches[1]', 'top');
+    // add_rewrite_rule('^catalog/([^/]+)/?$', 'index.php?shop_view=catalog&shop_cat=$matches[1]', 'top');
+    add_rewrite_rule(
+    '^catalog/(?:.+/)?([^/]+)/?$',
+    'index.php?shop_view=catalog&shop_cat=$matches[1]',
+    'top'
+    );
     // /product/ и /cart/ отдаёт WooCommerce, свои правила на них не вешаем.
     add_rewrite_rule('^favorites/?$', 'index.php?shop_view=favorites', 'top');
     add_rewrite_rule('^search/?$', 'index.php?shop_view=search', 'top');
@@ -153,7 +158,7 @@ function magazin_activate(): void {
         update_option('permalink_structure', '/%postname%/');
     }
     flush_rewrite_rules(false);
-    update_option('magazin_rewrite_version', '2');
+    update_option('magazin_rewrite_version', '3');
 }
 
 add_action('after_setup_theme', function () {
@@ -169,7 +174,7 @@ add_action('after_setup_theme', function () {
 
 add_action('init', function () {
     magazin_register_rewrites();
-    if (get_option('magazin_rewrite_version') !== '2') {
+    if (get_option('magazin_rewrite_version') !== '3') {
         magazin_activate();
     }
 });
@@ -182,7 +187,25 @@ add_filter('term_link', function ($url, $term, $taxonomy) {
         return $url;
     }
 
-    return magazin_url('catalog', $term->slug);
+    $slugs = [];
+    $current = $term;
+    $guard = 0;
+
+    while ($current instanceof WP_Term && $current->term_id && $guard++ < 20) {
+        $slugs[] = $current->slug;
+        if (!$current->parent) {
+            break;
+        }
+        $parent = get_term($current->parent, 'product_cat');
+        if (is_wp_error($parent) || !($parent instanceof WP_Term)) {
+            break;
+        }
+        $current = $parent;
+    }
+
+    $slugs = array_reverse($slugs);
+
+    return home_url('/catalog/' . implode('/', array_map('rawurlencode', $slugs)) . '/');
 }, 10, 3);
 
 add_filter('woocommerce_return_to_shop_redirect', function () {

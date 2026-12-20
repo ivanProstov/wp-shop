@@ -76,7 +76,8 @@
 .pager__btn { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--card); color: var(--text); font-size: 14px; font-weight: 700; transition: border-color 0.2s, color 0.2s, background-color 0.2s; }
 .pager__btn:hover:not(:disabled):not(.is-current) { border-color: var(--accent); color: var(--accent); }
 .pager__btn.is-current { background: #f6dfcf; border-color: #f6dfcf; color: var(--accent); }
-.pager__btn:disabled { opacity: 0.45; cursor: default; }
+.pager__btn:disabled,
+.pager__btn[aria-disabled='true'] { opacity: 0.45; cursor: default; }
 .filters-backdrop { display: none; }
 
 @media (max-width: 980px) {
