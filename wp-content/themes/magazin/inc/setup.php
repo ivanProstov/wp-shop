@@ -477,13 +477,23 @@ add_filter('load_script_translations', function ($translations, $file, $handle, 
         return $translations;
     }
     $data = json_decode($translations, true);
-    if (!is_array($data) || empty($data['locale_data']['messages']['Email'][0])) {
+    $messages = $data['locale_data']['messages'] ?? null;
+    if (!is_array($messages)) {
         return $translations;
     }
-    if ($data['locale_data']['messages']['Email'][0] !== 'Email') {
+    $changed = false;
+    if (($messages['Email'][0] ?? '') === 'Email') {
+        $data['locale_data']['messages']['Email'][0] = 'Электронная почта';
+        $changed = true;
+    }
+    // В пакете ru_RU слово Ship переведено как «Плавучий дом». На вкладке доставки нужно «Доставка».
+    if (($messages['Ship'][0] ?? '') === 'Плавучий дом') {
+        $data['locale_data']['messages']['Ship'][0] = 'Доставка';
+        $changed = true;
+    }
+    if (!$changed) {
         return $translations;
     }
-    $data['locale_data']['messages']['Email'][0] = 'Электронная почта';
     return wp_json_encode($data);
 }, 10, 4);
 
@@ -684,6 +694,10 @@ function magazin_module_tag(string $tag, string $handle, string $src): string {
     if ($handle !== 'magazin-page') {
         return $tag;
     }
-    return '<script type="module" src="' . esc_url($src) . '" id="magazin-page-js"></script>' . "\n";
+    $inline = '';
+    if (preg_match_all('#<script\b(?![^>]*\bsrc=)[^>]*>.*?</script>#s', $tag, $matches)) {
+        $inline = implode("\n", $matches[0]) . "\n";
+    }
+    return $inline . '<script type="module" src="' . esc_url($src) . '" id="magazin-page-js"></script>' . "\n";
 }
 add_filter('script_loader_tag', 'magazin_module_tag', 10, 3);

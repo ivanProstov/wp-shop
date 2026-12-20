@@ -3,6 +3,28 @@
  * Адреса магазинов для самовывоза на блочном оформлении заказа.
  */
 
+add_filter('woocommerce_shipping_pickup_location_is_available', '__return_false');
+add_filter('woocommerce_shipping_local_pickup_is_available', '__return_false');
+add_filter('woocommerce_package_rates', 'magazin_filter_builtin_pickup_rates', 20);
+
+function magazin_filter_builtin_pickup_rates($rates) {
+	if (!is_array($rates)) {
+		return $rates;
+	}
+	foreach ($rates as $id => $rate) {
+		if (!is_object($rate) || !method_exists($rate, 'get_method_id')) {
+			continue;
+		}
+		$method = (string) $rate->get_method_id();
+		if ($method === 'pickup_location' || $method === 'local_pickup') {
+			unset($rates[$id]);
+		}
+	}
+	return $rates;
+}
+
+require __DIR__ . '/shipping-methods.php';
+
 function magazin_store_locations() {
 	$saved = get_option('magazin_stores');
 	if (!is_array($saved)) {
@@ -97,6 +119,48 @@ function magazin_register_pickup_field() {
 	}
 }
 
+add_action('woocommerce_init', 'magazin_register_office_field', 20);
+
+function magazin_register_office_field() {
+	if (!function_exists('woocommerce_register_additional_checkout_field')) {
+		return;
+	}
+	try {
+		$optional = [
+			'magazin/recipient-first-name' => 'Имя',
+			'magazin/recipient-last-name' => 'Фамилия',
+		];
+		foreach ($optional as $id => $label) {
+			woocommerce_register_additional_checkout_field([
+				'id' => $id,
+				'label' => $label,
+				'location' => 'order',
+				'type' => 'text',
+				'required' => false,
+				'show_in_order_confirmation' => true,
+			]);
+		}
+		woocommerce_register_additional_checkout_field([
+			'id' => 'magazin/office-address',
+			'label' => 'Адрес отделения',
+			'location' => 'order',
+			'type' => 'text',
+			'required' => false,
+			'show_in_order_confirmation' => true,
+		]);
+		woocommerce_register_additional_checkout_field([
+			'id' => 'magazin/office-postcode',
+			'label' => 'Почтовый индекс',
+			'location' => 'order',
+			'type' => 'text',
+			'required' => false,
+			'show_in_order_confirmation' => true,
+		]);
+	} catch (Throwable $error) {
+		return;
+	}
+}
+
 add_filter('woocommerce_default_address_fields', 'magazin_optional_address_fields');
 
 function magazin_optional_address_fields($fields) {
@@ -183,14 +247,132 @@ function magazin_require_order_phone($order, $request) {
 	if (trim((string) $phone) === '') {
 		$phone = $order->get_billing_phone() ?: $order->get_shipping_phone();
 	}
-	if (trim((string) $phone) !== '') {
+	if (trim((string) $phone) === '') {
+		throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException(
+			'magazin_phone_required',
+			'Укажите телефон для связи',
+			400
+		);
+	}
+	$fields = is_array($request['additional_fields'] ?? null) ? $request['additional_fields'] : [];
+	if (array_key_exists('magazin/recipient-first-name', $fields) || array_key_exists('magazin/recipient-last-name', $fields)) {
+		$first_name = trim((string) ($fields['magazin/recipient-first-name'] ?? ''));
+		$last_name = trim((string) ($fields['magazin/recipient-last-name'] ?? ''));
+		foreach (['shipping', 'billing'] as $type) {
+			$order->{"set_{$type}_first_name"}($first_name);
+			$order->{"set_{$type}_last_name"}($last_name);
+		}
+	}
+	$post = magazin_checkout_post_service($order);
+	if ($post !== '') {
+		$office = trim((string) ($fields['magazin/office-address'] ?? ''));
+		$postcode = trim((string) ($fields['magazin/office-postcode'] ?? ''));
+		if ($office === '') {
+			throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException(
+				'magazin_office_required',
+				'Укажите адрес отделения',
+				400
+			);
+		}
+		if ($post === 'belpost' && $postcode === '') {
+			throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException(
+				'magazin_office_postcode_required',
+				'Укажите почтовый индекс отделения',
+				400
+			);
+		}
+		foreach (['shipping', 'billing'] as $type) {
+			$order->{"set_{$type}_address_1"}($office);
+			$order->{"set_{$type}_address_2"}('');
+			$order->{"set_{$type}_city"}('');
+			$order->{"set_{$type}_state"}('');
+			$order->{"set_{$type}_postcode"}($post === 'belpost' ? $postcode : '');
+		}
+		return;
+	}
+	if (!magazin_checkout_is_courier($order)) {
+		return;
+	}
+	$address = magazin_checkout_address($request, $order);
+	$missing = [];
+	foreach ([
+		'country' => 'страну',
+		'address_1' => 'адрес',
+		'city' => 'населённый пункт',
+		'state' => 'область',
+	] as $key => $label) {
+		if (trim((string) ($address[$key] ?? '')) === '') {
+			$missing[] = $label;
+		}
+	}
+	if (!$missing) {
 		return;
 	}
 	throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException(
-		'magazin_phone_required',
-		'Укажите телефон для связи',
+		'magazin_courier_address_required',
+		'Для курьера укажите ' . implode(', ', $missing),
 		400
 	);
+}
+
+function magazin_checkout_method_id($order) {
+	if (function_exists('WC') && WC()->shipping() && WC()->session) {
+		$chosen = (array) WC()->session->get('chosen_shipping_methods', []);
+		foreach (WC()->shipping()->get_packages() as $index => $package) {
+			$rate_id = $chosen[$index] ?? '';
+			$rate = $package['rates'][$rate_id] ?? null;
+			if ($rate && method_exists($rate, 'get_method_id')) {
+				return (string) $rate->get_method_id();
+			}
+		}
+	}
+	if ($order) {
+		foreach ($order->get_shipping_methods() as $item) {
+			$method_id = (string) $item->get_method_id();
+			if ($method_id !== '') {
+				return $method_id;
+			}
+		}
+	}
+	return '';
+}
+
+function magazin_checkout_is_courier($order) {
+	return magazin_checkout_method_id($order) === 'magazin_courier';
+}
+
+function magazin_checkout_post_service($order) {
+	$method_id = magazin_checkout_method_id($order);
+	if ($method_id === 'magazin_europochta') {
+		return 'europost';
+	}
+	if ($method_id === 'magazin_belpost') {
+		return 'belpost';
+	}
+	return '';
+}
+
+function magazin_checkout_address($request, $order) {
+	$shipping = is_array($request['shipping_address'] ?? null) ? $request['shipping_address'] : [];
+	$billing = is_array($request['billing_address'] ?? null) ? $request['billing_address'] : [];
+	$posted = trim((string) ($shipping['address_1'] ?? '')) !== '' || trim((string) ($shipping['city'] ?? '')) !== ''
+		? $shipping
+		: $billing;
+	$keys = ['country', 'address_1', 'city', 'state'];
+	$address = [];
+	foreach ($keys as $key) {
+		$value = trim((string) ($posted[$key] ?? ''));
+		if ($value === '' && $order) {
+			$getter = 'get_shipping_' . $key;
+			$value = trim((string) $order->$getter());
+			if ($value === '') {
+				$getter = 'get_billing_' . $key;
+				$value = trim((string) $order->$getter());
+			}
+		}
+		$address[$key] = $value;
+	}
+	return $address;
 }
 
 add_action('admin_menu', 'magazin_stores_admin_menu');

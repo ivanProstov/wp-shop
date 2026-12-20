@@ -106,6 +106,45 @@
 }
 .cod-check__note.is-error { color: var(--danger); }
 body:not(.is-store-pickup) .wc-block-components-select-input-magazin-pickup-store { display: none; }
+.wc-block-checkout__use-address-for-billing { display: none; }
+body:not(.is-post-office) .wc-block-components-text-input:has(#order-magazin-office-address),
+body:not(.is-belpost) .wc-block-components-text-input:has(#order-magazin-office-postcode) { display: none; }
+body.has-delivery-info #contact-fields,
+body.has-delivery-info.is-courier #shipping-fields,
+body.has-delivery-info.is-post-office #shipping-fields,
+body.has-delivery-info.is-store-pickup .wp-block-woocommerce-checkout-billing-address-block,
+body.has-delivery-info:not(.is-store-pickup) #order-fields { display: none; }
+.magazin-delivery-info { margin: 8px 0 28px; padding: 0; border: 0; min-inline-size: 0; }
+.magazin-delivery-info__title { margin: 0 0 16px; font-size: 20px; font-weight: 600; line-height: 1.2; }
+.magazin-delivery-info__description { margin: -8px 0 16px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.magazin-delivery-info__description p { margin: 0 0 8px; }
+.magazin-delivery-info__description p:last-child { margin-bottom: 0; }
+.magazin-delivery-info__description a,
+.magazin-delivery-link { color: var(--accent); font-weight: 700; text-decoration: none; }
+.magazin-delivery-info__description a:hover,
+.magazin-delivery-link:hover { color: var(--accent-hover); }
+.magazin-delivery-info__fields { display: flex; flex-direction: column; gap: 14px; }
+.magazin-delivery-info__fields .wc-block-components-text-input,
+.magazin-delivery-info__fields .wc-block-components-country-input { margin: 0; }
+.magazin-delivery-info__rest { display: none; }
+body.is-store-pickup .wp-block-woocommerce-checkout-shipping-address-block { display: none; }
+body.is-post-office .wp-block-woocommerce-checkout-shipping-address-block .wc-block-components-address-form__first_name,
+body.is-post-office .wp-block-woocommerce-checkout-shipping-address-block .wc-block-components-address-form__last_name,
+body.is-post-office .wp-block-woocommerce-checkout-shipping-address-block .wc-block-components-address-form__country,
+body.is-post-office .wp-block-woocommerce-checkout-shipping-address-block .wc-block-components-address-form__address_1,
+body.is-post-office .wp-block-woocommerce-checkout-shipping-address-block .wc-block-components-address-form__address_2,
+body.is-post-office .wp-block-woocommerce-checkout-shipping-address-block .wc-block-components-address-form__address_2-toggle,
+body.is-post-office .wp-block-woocommerce-checkout-shipping-address-block .wc-block-components-address-form__city,
+body.is-post-office .wp-block-woocommerce-checkout-shipping-address-block .wc-block-components-address-form__state,
+body.is-post-office .wp-block-woocommerce-checkout-shipping-address-block .wc-block-components-address-form__postcode,
+body.is-post-office .wp-block-woocommerce-checkout-shipping-address-block .wc-block-components-address-card,
+body.is-post-office .wp-block-woocommerce-checkout-shipping-address-block .wc-block-components-address-card-wrapper { display: none; }
+.magazin-office-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.magazin-office-note a { color: var(--accent); font-weight: 700; }
 
 /* ── личный кабинет ── */
 .woocommerce-account .page-head { padding-top: 36px; }
