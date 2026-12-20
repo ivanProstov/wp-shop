@@ -105,6 +105,7 @@
   font-size: 14px;
 }
 .cod-check__note.is-error { color: var(--danger); }
+body:not(.is-store-pickup) .wc-block-components-select-input-magazin-pickup-store { display: none; }
 
 /* ── личный кабинет ── */
 .woocommerce-account .page-head { padding-top: 36px; }

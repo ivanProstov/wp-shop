@@ -5,6 +5,7 @@ mountLayout();
 
 if (document.body.classList.contains('woocommerce-checkout')) {
   initPayOnDelivery();
+  initPickupCheckout();
 }
 
 initAccountTabs();
@@ -91,4 +92,28 @@ function initPayOnDelivery() {
   const observer = new MutationObserver(mount);
   observer.observe(document.body, { childList: true, subtree: true });
   mount();
+}
+
+function initPickupCheckout() {
+  const sync = () => {
+    const selected = document.querySelector('.wc-block-checkout__shipping-method-option--selected');
+    const isPickup = !!selected && /самовывоз/i.test(selected.textContent || '');
+    document.body.classList.toggle('is-store-pickup', isPickup);
+  };
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest?.('.wc-block-checkout__shipping-method-option')) return;
+    setTimeout(sync, 0);
+  });
+
+  const wait = new MutationObserver(() => {
+    if (!document.querySelector('.wc-block-checkout__shipping-method-option')) return;
+    wait.disconnect();
+    sync();
+  });
+  wait.observe(document.body, { childList: true, subtree: true });
+  if (document.querySelector('.wc-block-checkout__shipping-method-option')) {
+    wait.disconnect();
+    sync();
+  }
 }
