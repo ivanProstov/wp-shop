@@ -6,7 +6,7 @@
 <footer class="site-footer">
   <div class="container footer__grid">
     <div class="footer__brand">
-      <a class="logo" href="<?php echo esc_url(magazin_url('home')); ?>"><span class="logo__mark" aria-hidden="true"></span><span class="logo__text">Магазин</span></a>
+      <?php magazin_the_logo(false); ?>
       <p>Кроссовки, часы, наушники и рюкзаки с быстрой доставкой и гарантией. Демо-вёрстка интернет-магазина.</p>
     </div>
     <div>
@@ -37,7 +37,7 @@
       </ul>
     </div>
   </div>
-  <div class="container footer__bottom"><span>© 2026 Магазин. Все права защищены.</span><a href="#top">Наверх ↑</a></div>
+  <div class="container footer__bottom"><span>© <?php echo esc_html(gmdate('Y')); ?> <?php echo esc_html(magazin_site_name()); ?>. Все права защищены.</span><a href="#top">Наверх ↑</a></div>
 </footer>
 <?php wp_footer(); ?>
 </body>

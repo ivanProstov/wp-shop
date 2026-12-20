@@ -36,35 +36,169 @@ function magazin_categories(int $limit = 4): array {
     return $categories;
 }
 
-function magazin_render_nav_categories(array $tree, string $current): bool {
+function magazin_nav_menu_tree(): array {
+    $locations = get_nav_menu_locations();
+    if (empty($locations['primary'])) {
+        return [];
+    }
+    $items = wp_get_nav_menu_items($locations['primary']);
+    if (!is_array($items) || !$items) {
+        return [];
+    }
+
+    $current_path = untrailingslashit((string) wp_parse_url(
+        home_url(isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '/'),
+        PHP_URL_PATH
+    ));
+    $nodes = [];
+    foreach ($items as $item) {
+        $url = (string) $item->url;
+        $path = (string) wp_parse_url($url, PHP_URL_PATH);
+        if ($path === '' && str_starts_with($url, '/')) {
+            $path = $url;
+        }
+        $nodes[(int) $item->ID] = [
+            'id' => (int) $item->ID,
+            'title' => (string) $item->title,
+            'url' => $url,
+            'parent' => (int) $item->menu_item_parent,
+            'current' => $path !== '' && untrailingslashit($path) === $current_path,
+            'in_main' => get_post_meta((int) $item->ID, '_magazin_in_main', true) === '1',
+            'children' => [],
+        ];
+    }
+
+    $tree = [];
+    foreach ($nodes as &$node) {
+        if ($node['parent'] && isset($nodes[$node['parent']])) {
+            $nodes[$node['parent']]['children'][] = &$node;
+        } else {
+            $tree[] = &$node;
+        }
+    }
+    unset($node);
+
+    return $tree;
+}
+
+/**
+ * Пункты с галочкой «В основном меню» идут в строку между логотипом и поиском.
+ * Вложенный отмеченный пункт забирается туда же, чтобы не дублироваться в подменю.
+ *
+ * @return array{0: array, 1: array}
+ */
+function magazin_nav_partition(array $tree): array {
+    $main = [];
+    $rest = [];
+    foreach ($tree as $item) {
+        $children = $item['children'] ?? [];
+        if (!empty($item['in_main'])) {
+            $main[] = $item;
+            continue;
+        }
+        [$child_main, $child_rest] = magazin_nav_partition($children);
+        $item['children'] = $child_rest;
+        $rest[] = $item;
+        foreach ($child_main as $promoted) {
+            $main[] = $promoted;
+        }
+    }
+
+    return [$main, $rest];
+}
+
+function magazin_nav_item_main_field(int $item_id): void {
+    $on = get_post_meta($item_id, '_magazin_in_main', true) === '1';
+    ?>
+    <p class="field-magazin-main description description-wide">
+      <label for="magazin-in-main-<?php echo (int) $item_id; ?>">
+        <input type="checkbox" id="magazin-in-main-<?php echo (int) $item_id; ?>" name="magazin_in_main[<?php echo (int) $item_id; ?>]" value="1" <?php checked($on); ?>>
+        Отображать в основном меню
+      </label>
+    </p>
+    <?php
+}
+add_action('wp_nav_menu_item_custom_fields', 'magazin_nav_item_main_field');
+
+function magazin_save_nav_item_main(int $menu_id, int $menu_item_db_id): void {
+    if (!isset($_POST['menu-item-title'][$menu_item_db_id])) {
+        return;
+    }
+    $on = !empty($_POST['magazin_in_main'][$menu_item_db_id]);
+    update_post_meta($menu_item_db_id, '_magazin_in_main', $on ? '1' : '0');
+}
+add_action('wp_update_nav_menu_item', 'magazin_save_nav_item_main', 10, 2);
+
+function magazin_render_desktop_nav_items(array $tree): void {
+    foreach ($tree as $item) {
+        $children = $item['children'] ?? [];
+        $caret = $children
+            ? '<svg class="nav__caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+            : '';
+        echo '<li class="nav__drop">';
+        echo '<a class="nav__link" href="' . esc_url($item['url']) . '"' . (!empty($item['current']) ? ' aria-current="page"' : '') . ($children ? ' aria-haspopup="true"' : '') . '>' . esc_html($item['title']) . $caret . '</a>';
+        if ($children) {
+            echo '<ul class="nav__menu">';
+            magazin_render_desktop_nav_items($children);
+            echo '</ul>';
+        }
+        echo '</li>';
+    }
+}
+
+function magazin_site_name(): string {
+    $name = trim((string) get_bloginfo('name'));
+    return $name !== '' ? $name : 'Магазин';
+}
+
+function magazin_the_logo(bool $labelled = true): void {
+    $name = magazin_site_name();
+    $logo_id = (int) get_theme_mod('custom_logo');
+    echo '<a class="logo" href="' . esc_url(magazin_url('home')) . '"';
+    if ($labelled) {
+        echo ' aria-label="' . esc_attr($name . ' — на главную') . '"';
+    }
+    echo '>';
+    if ($logo_id > 0) {
+        echo wp_get_attachment_image($logo_id, 'medium', false, [
+            'class' => 'logo__img',
+            'alt' => '',
+        ]);
+    } else {
+        $letter = mb_strtoupper(mb_substr($name, 0, 1));
+        echo '<span class="logo__mark" aria-hidden="true">' . esc_html($letter) . '</span>';
+    }
+    echo '<span class="logo__text">' . esc_html($name) . '</span></a>';
+}
+
+function magazin_render_desktop_nav(array $tree): void {
+    echo '<ul class="nav__desktop">';
+    magazin_render_desktop_nav_items($tree);
+    echo '</ul>';
+}
+
+function magazin_render_mobile_nav(array $tree): bool {
     $found = false;
-    foreach ($tree as $cat) {
-        $slug = (string) ($cat['id'] ?? '');
-        $children = $cat['children'] ?? [];
+    foreach ($tree as $item) {
+        $children = $item['children'] ?? [];
         $child_html = '';
         $child_current = false;
         if ($children) {
             ob_start();
-            $child_current = magazin_render_nav_categories($children, $current);
+            $child_current = magazin_render_mobile_nav($children);
             $child_html = (string) ob_get_clean();
         }
-        $is_current = $current !== '' && $current === $slug;
-        $open = $is_current || $child_current;
+        $open = !empty($item['current']) || $child_current;
         if ($open) {
             $found = true;
         }
-        $term = get_term_by('slug', $slug, 'product_cat');
-        $url = ($term instanceof WP_Term) ? get_term_link($term) : '';
-        if (is_wp_error($url) || !$url) {
-            $url = magazin_url('catalog', $slug);
-        }
-        $sub_id = 'nav-sub-' . $slug;
+        $sub_id = 'nav-sub-' . (int) $item['id'];
         ?>
         <li class="nav__item<?php echo $children ? ' has-children' : ''; ?><?php echo $open ? ' is-open' : ''; ?>">
           <div class="nav__row">
-            <a class="nav__link" href="<?php echo esc_url($url); ?>"<?php echo $is_current ? ' aria-current="page"' : ''; ?>><?php echo esc_html($cat['name']); ?></a>
+            <a class="nav__link" href="<?php echo esc_url($item['url']); ?>"<?php echo !empty($item['current']) ? ' aria-current="page"' : ''; ?>><?php echo esc_html($item['title']); ?></a>
             <?php if ($children) : ?>
-              <button type="button" class="nav__toggle" aria-expanded="<?php echo $open ? 'true' : 'false'; ?>" aria-controls="<?php echo esc_attr($sub_id); ?>" aria-label="<?php echo $open ? 'Скрыть подкатегории' : 'Показать подкатегории'; ?>">
+              <button type="button" class="nav__toggle" aria-expanded="<?php echo $open ? 'true' : 'false'; ?>" aria-controls="<?php echo esc_attr($sub_id); ?>" aria-label="<?php echo $open ? 'Скрыть подпункты' : 'Показать подпункты'; ?>">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
               </button>
             <?php endif; ?>
@@ -229,6 +363,12 @@ function magazin_activate(): void {
 
 add_action('after_setup_theme', function () {
     add_theme_support('title-tag');
+    add_theme_support('custom-logo', [
+        'height' => 64,
+        'width' => 240,
+        'flex-height' => true,
+        'flex-width' => true,
+    ]);
     add_theme_support('woocommerce');
     add_theme_support('html5', ['search-form', 'gallery', 'caption', 'style', 'script']);
     register_nav_menus([
@@ -402,7 +542,7 @@ add_filter('template_include', function (string $template): string {
 
 add_filter('document_title_parts', function (array $parts): array {
     $titles = [
-        'index' => 'Магазин — кроссовки, часы, наушники и рюкзаки',
+        'index' => magazin_site_name() . ' — кроссовки, часы, наушники и рюкзаки',
         'catalog' => 'Каталог',
         'product' => 'Товар',
         'cart' => 'Корзина',

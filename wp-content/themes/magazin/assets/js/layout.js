@@ -169,6 +169,12 @@ function bindHeader() {
   header.querySelectorAll('.nav__link').forEach((a) => a.addEventListener('click', close));
   document.addEventListener('keydown', (e) => e.key === 'Escape' && close());
   window.matchMedia('(min-width: 1081px)').addEventListener('change', close);
+  const syncHeaderHeight = () => {
+    if (header.classList.contains('is-open')) return;
+    document.documentElement.style.setProperty('--header-h', `${header.offsetHeight}px`);
+  };
+  syncHeaderHeight();
+  if (window.ResizeObserver) new ResizeObserver(syncHeaderHeight).observe(header);
 }
 
 export function mountLayout() {
