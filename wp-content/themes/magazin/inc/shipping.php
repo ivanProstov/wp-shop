@@ -88,13 +88,109 @@ function magazin_register_pickup_field() {
 			'type' => 'select',
 			'placeholder' => 'Выберите магазин',
 			'options' => $options,
-			'required' => $when_pickup,
+			'required' => false,
 			'hidden' => ['not' => $when_pickup],
 			'show_in_order_confirmation' => true,
 		]);
 	} catch (Throwable $error) {
 		return;
 	}
+}
+
+add_filter('woocommerce_default_address_fields', 'magazin_optional_address_fields');
+
+function magazin_optional_address_fields($fields) {
+	foreach ($fields as $key => $field) {
+		if ($key === 'phone') {
+			continue;
+		}
+		$fields[$key]['required'] = false;
+	}
+	return $fields;
+}
+
+add_filter('woocommerce_get_country_locale', 'magazin_optional_country_locale');
+
+function magazin_optional_country_locale($locales) {
+	foreach ($locales as $country => $fields) {
+		if (!is_array($fields)) {
+			continue;
+		}
+		foreach ($fields as $key => $field) {
+			if (!is_array($field) || $key === 'phone') {
+				continue;
+			}
+			$locales[$country][$key]['required'] = false;
+		}
+	}
+	return $locales;
+}
+
+add_action('init', 'magazin_require_checkout_phone_option');
+
+function magazin_require_checkout_phone_option() {
+	if (get_option('woocommerce_checkout_phone_field') !== 'required') {
+		update_option('woocommerce_checkout_phone_field', 'required');
+	}
+}
+
+add_action('woocommerce_blocks_checkout_enqueue_data', 'magazin_relax_block_checkout_fields', 5);
+add_action('woocommerce_blocks_cart_enqueue_data', 'magazin_relax_block_checkout_fields', 5);
+
+function magazin_relax_block_checkout_fields() {
+	if (!class_exists(\Automattic\WooCommerce\Blocks\Package::class)) {
+		return;
+	}
+	$container = \Automattic\WooCommerce\Blocks\Package::container();
+	$registry = $container->get(\Automattic\WooCommerce\Blocks\Assets\AssetDataRegistry::class);
+	if ($registry->exists('defaultFields')) {
+		return;
+	}
+	$checkout_fields = $container->get(\Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFields::class);
+	$fields = array_merge($checkout_fields->get_core_fields(), $checkout_fields->get_additional_fields());
+	foreach ($fields as $key => $field) {
+		$fields[$key]['required'] = $key === 'phone';
+		if ($key === 'phone') {
+			$fields[$key]['hidden'] = false;
+		}
+	}
+	$registry->add('defaultFields', $fields);
+}
+
+add_filter('woocommerce_order_get_billing_email', 'magazin_allow_empty_checkout_email', 10, 2);
+
+function magazin_allow_empty_checkout_email($email, $order) {
+	if ($email !== '' && $email !== null) {
+		return $email;
+	}
+	foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 8) as $frame) {
+		if (($frame['function'] ?? '') === 'validate_email') {
+			return 'guest@example.com';
+		}
+	}
+	return $email;
+}
+
+add_action('woocommerce_store_api_checkout_update_order_from_request', 'magazin_require_order_phone', 10, 2);
+
+function magazin_require_order_phone($order, $request) {
+	if (strtoupper($request->get_method()) !== 'POST') {
+		return;
+	}
+	$billing = $request['billing_address']['phone'] ?? '';
+	$shipping = $request['shipping_address']['phone'] ?? '';
+	$phone = trim((string) $billing) !== '' ? $billing : $shipping;
+	if (trim((string) $phone) === '') {
+		$phone = $order->get_billing_phone() ?: $order->get_shipping_phone();
+	}
+	if (trim((string) $phone) !== '') {
+		return;
+	}
+	throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException(
+		'magazin_phone_required',
+		'Укажите телефон для связи',
+		400
+	);
 }
 
 add_action('admin_menu', 'magazin_stores_admin_menu');

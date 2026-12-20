@@ -64,7 +64,7 @@ function initPayOnDelivery() {
     const slot = methods.querySelector('.wc-block-components-checkout-step__content') || methods;
     const label = document.createElement('label');
     label.className = 'cod-check';
-    label.innerHTML = '<input type="checkbox" id="cod-confirm"><span>Оплата при доставке</span>';
+    label.innerHTML = '<input type="checkbox" id="cod-confirm"><span>Оплата при получении</span>';
     const note = document.createElement('p');
     note.className = 'cod-check__note';
     note.textContent = 'Отметьте, что оплатите заказ при получении.';
@@ -99,6 +99,8 @@ function initPickupCheckout() {
     const selected = document.querySelector('.wc-block-checkout__shipping-method-option--selected');
     const isPickup = !!selected && /самовывоз/i.test(selected.textContent || '');
     document.body.classList.toggle('is-store-pickup', isPickup);
+    const select = document.getElementById('order-magazin-pickup-store');
+    if (select?.required) select.required = false;
   };
 
   document.addEventListener('click', (event) => {
