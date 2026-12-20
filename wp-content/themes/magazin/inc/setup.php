@@ -36,6 +36,49 @@ function magazin_categories(int $limit = 4): array {
     return $categories;
 }
 
+function magazin_render_nav_categories(array $tree, string $current): bool {
+    $found = false;
+    foreach ($tree as $cat) {
+        $slug = (string) ($cat['id'] ?? '');
+        $children = $cat['children'] ?? [];
+        $child_html = '';
+        $child_current = false;
+        if ($children) {
+            ob_start();
+            $child_current = magazin_render_nav_categories($children, $current);
+            $child_html = (string) ob_get_clean();
+        }
+        $is_current = $current !== '' && $current === $slug;
+        $open = $is_current || $child_current;
+        if ($open) {
+            $found = true;
+        }
+        $term = get_term_by('slug', $slug, 'product_cat');
+        $url = ($term instanceof WP_Term) ? get_term_link($term) : '';
+        if (is_wp_error($url) || !$url) {
+            $url = magazin_url('catalog', $slug);
+        }
+        $sub_id = 'nav-sub-' . $slug;
+        ?>
+        <li class="nav__item<?php echo $children ? ' has-children' : ''; ?><?php echo $open ? ' is-open' : ''; ?>">
+          <div class="nav__row">
+            <a class="nav__link" href="<?php echo esc_url($url); ?>"<?php echo $is_current ? ' aria-current="page"' : ''; ?>><?php echo esc_html($cat['name']); ?></a>
+            <?php if ($children) : ?>
+              <button type="button" class="nav__toggle" aria-expanded="<?php echo $open ? 'true' : 'false'; ?>" aria-controls="<?php echo esc_attr($sub_id); ?>" aria-label="<?php echo $open ? 'Скрыть подкатегории' : 'Показать подкатегории'; ?>">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            <?php endif; ?>
+          </div>
+          <?php if ($children) : ?>
+            <ul class="nav__sub" id="<?php echo esc_attr($sub_id); ?>"<?php echo $open ? '' : ' hidden'; ?>><?php echo $child_html; ?></ul>
+          <?php endif; ?>
+        </li>
+        <?php
+    }
+
+    return $found;
+}
+
 function magazin_view(): string {
     if (function_exists('is_product') && is_product()) {
         return 'product';
@@ -454,6 +497,26 @@ function magazin_enqueue_assets(): void {
     );
 }
 add_action('wp_enqueue_scripts', 'magazin_enqueue_assets');
+
+/**
+ * Страничные скрипты — ES-модули и импортируют layout.js без версии.
+ * Карта импорта подставляет время файла, иначе браузер держит старый модуль.
+ */
+function magazin_layout_import_map(): void {
+    if (is_admin()) {
+        return;
+    }
+    $rel = 'assets/js/layout.js';
+    $path = get_theme_file_path($rel);
+    $src = get_theme_file_uri($rel);
+    $ver = file_exists($path) ? (string) filemtime($path) : MAGAZIN_VERSION;
+    echo '<script type="importmap">' . wp_json_encode([
+        'imports' => [
+            $src => add_query_arg('ver', $ver, $src),
+        ],
+    ]) . "</script>\n";
+}
+add_action('wp_footer', 'magazin_layout_import_map', 1);
 
 function magazin_enqueue_woocommerce_skin(): void {
     if (is_admin()) {

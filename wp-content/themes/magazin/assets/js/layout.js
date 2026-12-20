@@ -146,11 +146,25 @@ function bindHeader() {
     header.classList.remove('is-open');
     burger.setAttribute('aria-expanded', 'false');
     burger.innerHTML = icons.burger;
+    document.body.classList.remove('no-scroll');
   };
   burger.addEventListener('click', () => {
     const open = header.classList.toggle('is-open');
     burger.setAttribute('aria-expanded', String(open));
     burger.innerHTML = open ? icons.close : icons.burger;
+    document.body.classList.toggle('no-scroll', open);
+  });
+  header.addEventListener('click', (event) => {
+    const toggle = event.target.closest('.nav__toggle');
+    if (!toggle || !header.contains(toggle)) return;
+    const item = toggle.closest('.nav__item');
+    const list = item?.querySelector(':scope > .nav__sub');
+    if (!item || !list) return;
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    item.classList.toggle('is-open', open);
+    list.hidden = !open;
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    toggle.setAttribute('aria-label', open ? 'Скрыть подкатегории' : 'Показать подкатегории');
   });
   header.querySelectorAll('.nav__link').forEach((a) => a.addEventListener('click', close));
   document.addEventListener('keydown', (e) => e.key === 'Escape' && close());
