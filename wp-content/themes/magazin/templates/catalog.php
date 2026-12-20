@@ -112,7 +112,9 @@ get_header();
         <h2 class="filters__title">Категории</h2>
         <ul class="filters__cats">
           <li>
-            <a class="filters__cat<?php echo $cat_id === '' ? ' is-active' : ''; ?>" href="<?php echo esc_url(magazin_url('catalog')); ?>"><span>Все товары</span><b><?php echo count($all_items); ?></b></a>
+            <div class="filters__cat-row">
+              <a class="filters__cat<?php echo $cat_id === '' ? ' is-active' : ''; ?>" href="<?php echo esc_url(magazin_url('catalog')); ?>"><span>Все товары <span class="filters__cat-n">(<?php echo count($all_items); ?>)</span></span></a>
+            </div>
           </li>
           <?php magazin_render_categories_tree($all_categories_tree, $all_items, $cat_id, $cat_branch); ?>
         </ul>

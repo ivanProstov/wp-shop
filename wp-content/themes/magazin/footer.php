@@ -12,8 +12,8 @@
     <div>
       <h2 class="footer__title">Каталог</h2>
       <ul class="footer__list">
-        <?php foreach (magazin_categories() as $cat) : ?>
-          <li><a href="<?php echo esc_url(magazin_url('catalog', $cat['id'])); ?>"><?php echo esc_html($cat['name']); ?></a></li>
+        <?php foreach (magazin_categories(4) as $cat) : ?>
+          <li><a href="<?php echo esc_url($cat['url']); ?>"><?php echo esc_html($cat['name']); ?></a></li>
         <?php endforeach; ?>
         <li><a href="<?php echo esc_url(magazin_url('catalog')); ?>">Все товары</a></li>
       </ul>

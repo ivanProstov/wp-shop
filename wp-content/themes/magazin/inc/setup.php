@@ -1,16 +1,39 @@
 <?php
 /**
  * Маршруты, шапка данных для скриптов и подключение стилей.
- * Категории в меню совпадают с assets/js/data.js.
  */
 
-function magazin_categories(): array {
-    return [
-        ['id' => 'watches', 'name' => 'Часы'],
-        ['id' => 'sneakers', 'name' => 'Кроссовки'],
-        ['id' => 'headphones', 'name' => 'Наушники'],
-        ['id' => 'backpacks', 'name' => 'Рюкзаки'],
-    ];
+function magazin_categories(int $limit = 4): array {
+    if (!taxonomy_exists('product_cat')) {
+        return [];
+    }
+
+    $terms = get_terms([
+        'taxonomy' => 'product_cat',
+        'hide_empty' => true,
+        'orderby' => 'name',
+        'order' => 'ASC',
+        'number' => max(1, $limit),
+        'exclude' => [(int) get_option('default_product_cat')],
+    ]);
+    if (is_wp_error($terms) || !$terms) {
+        return [];
+    }
+
+    $categories = [];
+    foreach ($terms as $term) {
+        if (!($term instanceof WP_Term) || $term->slug === 'uncategorized') {
+            continue;
+        }
+        $url = get_term_link($term);
+        $categories[] = [
+            'id' => $term->slug,
+            'name' => $term->name,
+            'url' => is_wp_error($url) ? magazin_url('catalog', $term->slug) : $url,
+        ];
+    }
+
+    return $categories;
 }
 
 function magazin_view(): string {

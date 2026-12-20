@@ -253,16 +253,27 @@ function magazin_render_categories_tree(array $tree, array $all_items, string $c
         if (is_wp_error($url) || !$url) {
             $url = magazin_url('catalog', $cat['id']);
         }
+
+        $children = $cat['children'] ?? [];
+        $has_children = $children !== [];
+        $is_open = $has_children && $cat_id !== '' && in_array($cat_id, $branch, true);
+        $sub_id = 'cat-sub-' . $cat['id'];
         ?>
-        <li class="filters__cat-item" data-depth="<?php echo (int) ($cat['depth'] ?? 0); ?>">
-          <a class="filters__cat<?php echo $cat_id === $cat['id'] ? ' is-active' : ''; ?>"
-             href="<?php echo esc_url($url); ?>">
-            <span><?php echo esc_html($cat['name']); ?></span>
-            <b><?php echo (int) $count; ?></b>
-          </a>
-          <?php if (!empty($cat['children'])) : ?>
-            <ul class="filters__subcats">
-              <?php magazin_render_categories_tree($cat['children'], $all_items, $cat_id, $cat_branch); ?>
+        <li class="filters__cat-item<?php echo $has_children ? ' has-children' : ''; ?><?php echo $is_open ? ' is-open' : ''; ?>" data-depth="<?php echo (int) ($cat['depth'] ?? 0); ?>">
+          <div class="filters__cat-row">
+            <a class="filters__cat<?php echo $cat_id === $cat['id'] ? ' is-active' : ''; ?>"
+               href="<?php echo esc_url($url); ?>">
+              <span><?php echo esc_html($cat['name']); ?> <span class="filters__cat-n">(<?php echo (int) $count; ?>)</span></span>
+            </a>
+            <?php if ($has_children) : ?>
+              <button type="button" class="filters__cat-toggle" aria-expanded="<?php echo $is_open ? 'true' : 'false'; ?>" aria-controls="<?php echo esc_attr($sub_id); ?>" aria-label="<?php echo $is_open ? 'Скрыть подкатегории' : 'Показать подкатегории'; ?>">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            <?php endif; ?>
+          </div>
+          <?php if ($has_children) : ?>
+            <ul class="filters__subcats" id="<?php echo esc_attr($sub_id); ?>"<?php echo $is_open ? '' : ' hidden'; ?>>
+              <?php magazin_render_categories_tree($children, $all_items, $cat_id, $cat_branch); ?>
             </ul>
           <?php endif; ?>
         </li>

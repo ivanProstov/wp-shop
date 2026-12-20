@@ -330,4 +330,20 @@ $("catalog-main").addEventListener("click", (e) => {
   update(true);
 });
 
+filtersEl.addEventListener("click", (event) => {
+  const toggle = event.target.closest(".filters__cat-toggle");
+  if (!toggle || !filtersEl.contains(toggle)) return;
+  const item = toggle.closest(".filters__cat-item");
+  const list = item?.querySelector(":scope > .filters__subcats");
+  if (!item || !list) return;
+  const open = toggle.getAttribute("aria-expanded") !== "true";
+  item.classList.toggle("is-open", open);
+  list.hidden = !open;
+  toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  toggle.setAttribute(
+    "aria-label",
+    open ? "Скрыть подкатегории" : "Показать подкатегории",
+  );
+});
+
 paintRange();
