@@ -9,7 +9,22 @@ if (document.body.classList.contains('woocommerce-checkout')) {
   initBillingSameAddress();
 }
 
+if (document.body.classList.contains('woocommerce-order-pay')) {
+  initOrderPayActions();
+}
+
 initAccountTabs();
+
+function initOrderPayActions() {
+  const pay = document.querySelector('.woocommerce a.checkout-button');
+  const cancel = document.querySelector('.woocommerce a.cancel');
+  if (!pay || !cancel || pay.closest('.magazin-order-pay-actions')) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'magazin-order-pay-actions';
+  pay.before(wrap);
+  wrap.append(pay, cancel);
+  if (pay.textContent.includes('"')) pay.textContent = pay.textContent.replace(/"/g, '');
+}
 
 function initAccountTabs() {
   const root = document.getElementById('customer_login');
@@ -48,51 +63,22 @@ function initAccountTabs() {
 }
 
 function initPayOnDelivery() {
-  const syncButton = (input) => {
-    const button = document.querySelector('.wc-block-components-checkout-place-order-button');
-    if (!button) return;
-    button.disabled = !input.checked;
-    button.setAttribute('aria-disabled', input.checked ? 'false' : 'true');
-  };
-
-  const mount = () => {
+  const sync = () => {
     const methods = document.querySelector('.wc-block-checkout__payment-method');
-    const radio = methods?.querySelector('input[type="radio"]');
-    if (!methods || !radio || document.getElementById('cod-confirm')) return;
-
-    methods.classList.add('is-cod-checkbox');
-    methods.querySelector('.wc-block-components-radio-control')?.setAttribute('aria-hidden', 'true');
-    const slot = methods.querySelector('.wc-block-components-checkout-step__content') || methods;
-    const label = document.createElement('label');
-    label.className = 'cod-check';
-    label.innerHTML = '<input type="checkbox" id="cod-confirm"><span>Оплата при получении</span>';
-    const note = document.createElement('p');
-    note.className = 'cod-check__note';
-    note.textContent = 'Отметьте, что оплатите заказ при получении.';
-    slot.prepend(note);
-    slot.prepend(label);
-
-    const input = label.querySelector('input');
-    input.addEventListener('change', () => {
-      if (input.checked && !radio.checked) radio.click();
-      syncButton(input);
-    });
-    syncButton(input);
+    if (!methods) return;
+    document.getElementById('cod-confirm')?.closest('.cod-check')?.remove();
+    document.querySelector('.cod-check__note')?.remove();
+    methods.classList.remove('is-cod-checkbox');
+    methods.querySelector('.wc-block-components-radio-control')?.removeAttribute('aria-hidden');
   };
 
-  document.addEventListener('click', (event) => {
-    const button = event.target.closest?.('.wc-block-components-checkout-place-order-button');
-    const input = document.getElementById('cod-confirm');
-    if (!button || !input || input.checked) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const note = document.querySelector('.cod-check__note');
-    if (note) note.classList.add('is-error');
-  }, true);
-
-  const observer = new MutationObserver(mount);
+  const observer = new MutationObserver(() => {
+    observer.disconnect();
+    sync();
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
   observer.observe(document.body, { childList: true, subtree: true });
-  mount();
+  sync();
 }
 
 function initBillingSameAddress() {

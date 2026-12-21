@@ -2,6 +2,121 @@
 .woocommerce-page .woocommerce {
   padding-bottom: 48px;
 }
+
+/* Виджет bePaid: на узком экране контейнер не закрывал всю страницу */
+.payment-widget-app {
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  background: rgba(43, 29, 20, 0.45);
+  padding: 16px;
+  box-sizing: border-box;
+}
+.payment-widget-app__container {
+  width: min(480px, 100%) !important;
+  height: min(640px, calc(100vh - 32px)) !important;
+  max-width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(43, 29, 20, 0.35);
+}
+.payment-widget-app iframe.payment-widget-iframe {
+  width: 100% !important;
+  height: 100% !important;
+}
+body:has(.payment-widget-app) .woocommerce-order-pay .woocommerce > *:not(script) {
+  visibility: hidden;
+}
+
+/* Страница оплаты заказа (order-pay) */
+.woocommerce-order-pay .woocommerce {
+  max-width: 720px;
+}
+.woocommerce-order-pay ul.order_details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0 0 24px;
+  padding: 20px 22px;
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+}
+.woocommerce-order-pay ul.order_details li {
+  float: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.woocommerce-order-pay ul.order_details li strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+.woocommerce-order-pay .magazin-order-pay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 28px;
+}
+.woocommerce-order-pay a.button.checkout-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 24px;
+  margin: 0;
+}
+.woocommerce-order-pay a.button.cancel,
+.woocommerce-order-pay a.cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  margin: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+.woocommerce-order-pay a.button.cancel:hover,
+.woocommerce-order-pay a.cancel:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--card);
+}
+@media (max-width: 640px) {
+  .woocommerce-order-pay ul.order_details {
+    grid-template-columns: 1fr;
+  }
+  .woocommerce-order-pay .magazin-order-pay-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .woocommerce-order-pay a.button.checkout-button,
+  .woocommerce-order-pay a.button.cancel,
+  .woocommerce-order-pay a.cancel {
+    width: 100%;
+  }
+}
 .woocommerce table.shop_table {
   background: var(--card);
   border: 1px solid var(--line);
@@ -83,6 +198,9 @@
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+.wc-block-checkout__payment-method:not(.is-cod-checkbox) .cod-check {
+  margin-top: 12px;
 }
 .cod-check {
   display: flex;

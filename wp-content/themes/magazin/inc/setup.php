@@ -452,10 +452,8 @@ add_action('woocommerce_order_details_before_order_table', function (): void {
     echo '<p class="magazin-order-note" role="status">Заказ сформирован. Мы свяжемся с вами для подтверждения.</p>';
 });
 
-add_filter('woocommerce_valid_order_statuses_for_cancel', static function (): array {
-    return [];
-});
-
+// Кнопку «Отменить» в кабинете скрываем, но pending/failed оставляем
+// отменяемыми: виджет bePaid при закрытии уходит на cancel_order.
 add_filter('woocommerce_my_account_my_orders_actions', function (array $actions, $order): array {
     unset($actions['cancel']);
     if ($order instanceof WC_Order && $order->get_payment_method() === 'cod') {
