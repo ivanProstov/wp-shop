@@ -41,7 +41,7 @@ add_action('created_product_cat', function ($term_id) {
     update_term_meta($term_id, 'show_on_home', '1');
 });
 
-// Сохранение при редактировании
+// Сохранение при редактировании 1
 add_action('edited_product_cat', function ($term_id) {
     if (!isset($_POST['show_on_home'])) {
         delete_term_meta($term_id, 'show_on_home');
