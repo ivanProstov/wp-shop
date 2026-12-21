@@ -177,10 +177,38 @@ function bindHeader() {
   if (window.ResizeObserver) new ResizeObserver(syncHeaderHeight).observe(header);
 }
 
+function initDemoNotice() {
+  const el = document.getElementById('magazin-demo-notice');
+  if (!el) return;
+  const key = el.dataset.storageKey || 'magazin_demo_notice_dismissed';
+  try {
+    if (localStorage.getItem(key) === '1') {
+      el.remove();
+      return;
+    }
+  } catch {
+    /* private mode / blocked storage — всё равно показываем */
+  }
+  el.hidden = false;
+  document.body.classList.add('has-demo-notice');
+  el.querySelector('[data-dismiss]')?.addEventListener('click', () => {
+    try {
+      localStorage.setItem(key, '1');
+    } catch {
+      /* ignore */
+    }
+    el.classList.add('is-out');
+    document.body.classList.remove('has-demo-notice');
+    setTimeout(() => el.remove(), 280);
+  });
+}
+
 export function mountLayout() {
   bindHeader();
   bindActions();
   subscribe(syncUi);
   syncUi();
   observeReveals();
+  initDemoNotice();
 }
+

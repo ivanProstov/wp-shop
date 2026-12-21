@@ -11,5 +11,7 @@ require get_template_directory() . '/inc/setup.php';
 require get_template_directory() . '/inc/home.php';
 require get_template_directory() . '/inc/shipping.php';
 require get_template_directory() . '/inc/payment.php';
+require get_template_directory() . '/inc/demo-notice.php';
+
 
 
